@@ -62,7 +62,7 @@
 <main>
   <header>
     <h1>MTGDLE</h1>
-    <div class="sub">Guess the mystery Magic: The Gathering card. The 3,000 most popular cards worth over €1. Clues compare each card's first paper printing.</div>
+    <div class="sub">Guess the mystery Magic: The Gathering card. Standard-legal cards. Clues compare each card's first paper printing.</div>
   </header>
   <div class="stats" id="stats"></div>
   <div class="bar">
@@ -76,7 +76,7 @@
   <div id="end"></div>
   <div class="scroll"><div id="board"></div></div>
   <div class="legend">
-    Green = match · Yellow = partial overlap · Red = no match · ▲ answer is higher · ▼ answer is lower<br>
+    Green = match · Yellow = partial overlap · Red = no match · ▲ answer is higher/later · ▼ answer is lower/earlier<br>Expansion: yellow = same year, different set. Price: green within 10%, yellow within 50% (cheapest non-foil printing, Cardmarket).<br>
     Power/toughness columns appear once you guess a creature and the answer is one too.<br>
     Card data and images from <a href="https://scryfall.com" style="color:inherit">Scryfall</a>. Not affiliated with Wizards of the Coast.
   </div>
@@ -84,13 +84,12 @@
 
 <script>
 const API = 'https://api.scryfall.com';
-const BASE_Q = 'game:paper eur>1 -t:basic -is:funny';   // cards worth over 1 euro
+const BASE_Q = 'game:paper legal:standard -t:basic -is:funny';   // Standard-legal cards
 const PAGE_SIZE = 175;
-const POOL_SIZE = 3000;            // only the 3000 most popular (EDHREC rank) cards worth over 1 euro
 const RARITY = ['common','uncommon','rare','mythic'];
 const MAIN_TYPES = ['Artifact','Battle','Creature','Enchantment','Instant','Land','Planeswalker','Sorcery','Kindred','Tribal'];
 const COLOR_NAME = {W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'};
-const BASE_COLS = ['Colors','Mana value','Type','Rarity','Year','Keywords'];
+const BASE_COLS = ['Colors','Mana value','Type','Rarity','Expansion','Price','Keywords'];
 
 const $ = id => document.getElementById(id);
 let answer = null, guesses = [], over = false, won = false, animateLatest = false, busy = false;
@@ -119,6 +118,8 @@ function normalise(c) {
     types,
     rarity: c.rarity,
     year: +c.released_at.slice(0, 4),
+    date: c.released_at,
+    setCode: c.set,
     set: c.set_name,
     keywords: c.keywords || [],
     power: c.power ?? face.power ?? null,
@@ -131,30 +132,32 @@ async function firstPrint(name) {
   const q = encodeURIComponent(`!"${name}" game:paper`);
   const r = await api(`/cards/search?q=${q}&unique=prints&order=released&dir=asc`);
   const card = normalise(r.data[0]);
-  // Highest non-foil price across printings (Scryfall's eur>1 filter also counts foils).
-  card.maxEur = Math.max(0, ...r.data.map(c => parseFloat(c.prices && c.prices.eur) || 0));
+  // Price = cheapest non-foil Cardmarket price (EUR) across the printings we fetched; null if none.
+  const eur = r.data.map(c => parseFloat(c.prices && c.prices.eur)).filter(n => n > 0);
+  card.price = eur.length ? Math.min(...eur) : null;
   return card;
 }
 
 /* ---------- popularity-ranked pool ---------- */
 let pool = [];   // card names, index 0 = most popular
 async function pageNames(page) {
-  const key = 'mtgdle-v4-page-' + page;
+  const key = 'mtgdle-v5-page-' + page;
   const cached = store.get(key);
   if (cached) return cached;
   const r = await api(`/cards/search?q=${encodeURIComponent(BASE_Q)}&order=edhrec&unique=cards&page=${page}`);
-  const names = r.data.map(c => c.name);
-  store.set(key, names);
-  return names;
+  const out = { names: r.data.map(c => c.name), total: r.total_cards };
+  store.set(key, out);
+  return out;
 }
 async function loadPool() {
-  const pages = Math.ceil(POOL_SIZE / PAGE_SIZE);
-  const names = [];
-  for (let p = 1; p <= pages; p++) {
+  const first = await pageNames(1);
+  const pages = Math.ceil(first.total / PAGE_SIZE);
+  const names = [...first.names];
+  for (let p = 2; p <= pages; p++) {
     $('status').textContent = `Loading card list (first visit only)… ${p}/${pages}`;
-    names.push(...await pageNames(p));
+    names.push(...(await pageNames(p)).names);
   }
-  pool = names.slice(0, POOL_SIZE);
+  pool = names;
 }
 // Index i is drawn with weight ~ 1/sqrt(i), via inverse CDF: i = N * u^2 (popular cards come up more often).
 function pickAnswerName(exclude) {
@@ -182,9 +185,23 @@ function numCmp(g, a) {
 const showPT = () => answer && answer.types.includes('Creature') &&
   guesses.some(g => g.types.includes('Creature'));
 
+// Expansion: green = same set; otherwise arrow by release date (yellow if same year).
+function setDateCmp(g, a) {
+  if (g.setCode === a.setCode) return ['good', ''];
+  const arrow = g.date === a.date ? '' : (a.date > g.date ? '▲' : '▼');
+  return [g.year === a.year ? 'part' : 'bad', arrow];
+}
+// Price: green within 10%, yellow within 50%, otherwise red; arrow shows where the answer is.
+function priceCmp(g, a) {
+  if (g === null || a === null) return [g === a ? 'good' : 'bad', ''];
+  const diff = Math.abs(g - a) / Math.max(a, 0.01);
+  if (diff <= 0.1) return ['good', ''];
+  return [diff <= 0.5 ? 'part' : 'bad', a > g ? '▲' : '▼'];
+}
 function compare(g, a, withPT) {
   const [mvC, mvA] = numCmp(g.mv, a.mv);
-  const [yC, yA] = numCmp(g.year, a.year);
+  const [eC, eA] = setDateCmp(g, a);
+  const [prC, prA] = priceCmp(g.price, a.price);
   const gi = RARITY.indexOf(g.rarity), ai = RARITY.indexOf(a.rarity);
   const rarityArrow = gi >= 0 && ai >= 0 && gi !== ai ? (ai > gi ? '▲' : '▼') : '';
   const cells = [
@@ -193,7 +210,8 @@ function compare(g, a, withPT) {
     { text: g.mv, cls: mvC, arrow: mvA },
     { text: g.types.join(' ') || '—', cls: setCmp(g.types, a.types) },
     { text: g.rarity, cls: g.rarity === a.rarity ? 'good' : 'bad', arrow: rarityArrow },
-    { text: g.year, sub: g.set, cls: yC, arrow: yA },
+    { text: g.set, sub: String(g.year), cls: eC, arrow: eA },
+    { text: g.price === null ? '—' : '€' + g.price.toFixed(2), cls: prC, arrow: prA },
     { text: g.keywords.join(', ') || '—',
       cls: (!g.keywords.length && !a.keywords.length) ? 'good' : setCmp(g.keywords, a.keywords) },
   ];
@@ -283,11 +301,7 @@ async function newRound(restore) {
     const saved = restore === true ? store.get('mtgdle-round') : null;
     if (!pool.length) await loadPool();
     const prev = answer && answer.name;
-    if (saved) answer = await firstPrint(saved.answer);
-    else for (let i = 0; i < 10; i++) {          // re-draw until a non-foil printing is above 1 euro
-      const c = await firstPrint(pickAnswerName(prev));
-      if (c.maxEur > 1 || i === 9) { answer = c; break; }
-    }
+    answer = await firstPrint(saved ? saved.answer : pickAnswerName(prev));
     if (saved) for (const n of saved.guesses) guesses.push(await firstPrint(n));
     if (!saved) saveRound();
   } catch {
