@@ -62,7 +62,7 @@
 <main>
   <header>
     <h1>MTGDLE</h1>
-    <div class="sub">Guess the mystery Magic: The Gathering card. Clues compare each card's first paper printing.</div>
+    <div class="sub">Guess the mystery Magic: The Gathering card. Modern-legal cards only. Clues compare each card's first paper printing.</div>
   </header>
   <div class="stats" id="stats"></div>
   <div class="bar">
@@ -84,7 +84,7 @@
 
 <script>
 const API = 'https://api.scryfall.com';
-const BASE_Q = 'game:paper -t:basic -is:funny';
+const BASE_Q = 'game:paper legal:modern -t:basic -is:funny';   // Modern-legal cards only
 const PAGE_SIZE = 175;
 const POOL_SIZE = 5250;            // top N cards by EDHREC rank (30 pages)
 const RANDOM_CHANCE = 0.1;         // chance of a fully random card (covers non-Commander cards)
@@ -137,7 +137,7 @@ async function firstPrint(name) {
 /* ---------- popularity-weighted picking ---------- */
 // Rank r is drawn with weight ~ 1/sqrt(r), via inverse CDF: r = N * u^2.
 async function pageNames(page) {
-  const key = 'mtgdle-page-' + page;
+  const key = 'mtgdle-modern-page-' + page;
   const cached = store.get(key);
   if (cached) return cached;
   const r = await api(`/cards/search?q=${encodeURIComponent(BASE_Q)}&order=edhrec&unique=cards&page=${page}`);
@@ -314,13 +314,13 @@ q.addEventListener('input', () => {
   if (v.length < 2) return closeSugg();
   timer = setTimeout(async () => {
     try {
-      const r = await api(`/cards/autocomplete?q=${encodeURIComponent(v)}`);
+      const r = await api(`/cards/search?q=${encodeURIComponent(v + ' ' + BASE_Q)}&unique=cards&order=edhrec`);
       if (q.value.trim() !== v) return;
-      items = r.data; sel = -1;
+      items = r.data.map(c => c.name).slice(0, 10); sel = -1;
       sugg.innerHTML = '';
       items.forEach(n => { const d = document.createElement('div'); d.textContent = n; d.onclick = () => pick(n); sugg.appendChild(d); });
       sugg.hidden = !items.length;
-    } catch {}
+    } catch { closeSugg(); }
   }, 220);
 });
 q.addEventListener('keydown', e => {

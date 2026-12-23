@@ -3,7 +3,8 @@
 A Wordle-style guessing game for Magic: The Gathering cards. Guess cards by name; each guess is compared to the mystery card until you find it.
 
 - **Unlimited play.** A new random card starts after each win or give-up.
-- **Popularity-weighted answers.** Cards are drawn from the whole game, weighted by EDHREC rank, with a 10% chance of a fully random card.
+- **Modern only.** Answers and suggestions are limited to cards legal in the Modern format.
+- **Popularity-weighted answers.** Cards are drawn from all Modern-legal cards, weighted by EDHREC rank, with a 10% chance of a fully random card.
 - **Clues:** colors, mana value, type, rarity, first-print year, keywords. Power/toughness columns appear once you guess a creature and the answer is a creature too.
 - **First printing:** year and rarity come from each card's earliest paper printing.
 - **Stats:** wins, average guesses, streak and best streak, stored in the browser. "Give up" reveals the card and resets the streak.
