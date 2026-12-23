@@ -39,7 +39,7 @@
   .name { align-items:flex-start; text-align:left; padding-left:10px; }
   @keyframes pop { from { transform:scale(.6); opacity:0; } to { transform:none; opacity:1; } }
   .end { background:var(--panel); border-radius:12px; padding:16px; text-align:center; margin:16px auto; max-width:460px; }
-  .end img { width:240px; max-width:100%; border-radius:12px; margin:8px 0; }
+  .end img { width:260px; max-width:100%; border-radius:12px; margin:8px 0; }
   .end .row { display:flex; gap:8px; justify-content:center; margin-top:10px; }
   .legend { color:var(--muted); font-size:13px; text-align:center; margin-top:18px; }
 </style>
@@ -59,8 +59,8 @@
     <button id="giveup" class="ghost">Give up</button>
   </div>
   <div id="status">Loading…</div>
-  <div class="scroll"><div id="board"></div></div>
   <div id="end"></div>
+  <div class="scroll"><div id="board"></div></div>
   <div class="legend">
     Green = match · Yellow = partial overlap · Red = no match · ▲ answer is higher · ▼ answer is lower<br>
     Power/toughness columns appear once you guess a creature and the answer is one too.<br>
@@ -239,6 +239,7 @@ function renderEnd() {
   </div>`;
   $('end').querySelector('img')?.setAttribute('alt', answer.name);
   $('next').onclick = newRound;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 /* ---------- game flow ---------- */
