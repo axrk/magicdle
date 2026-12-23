@@ -3,8 +3,8 @@
 A Wordle-style guessing game for Magic: The Gathering cards. Guess cards by name; each guess is compared to the mystery card until you find it.
 
 - **Unlimited play.** A new random card starts after each win or give-up.
-- **Over €1.** Answers and suggestions are limited to cards with a Cardmarket price above €1. Scryfall's `eur>1` also counts foil prices, so each answer is re-checked and only kept if a non-foil printing is above €1. Autocomplete suggestions use the looser `eur>1` filter.
-- **Popularity-weighted answers.** Cards are drawn from all cards, weighted by EDHREC rank, with a 10% chance of a fully random card.
+- **Top 3,000, over €1.** The card list is the 3,000 most popular cards (EDHREC rank) with a Cardmarket price above €1. Scryfall's `eur>1` also counts foil prices, so each answer is re-checked and only kept if a non-foil printing is above €1.
+- **Popularity-weighted answers.** Answers are drawn from that list with a bias toward the most popular cards. Autocomplete searches the same list.
 - **Clues:** colors, mana value, type, rarity, first-print year, keywords. Power/toughness columns appear once you guess a creature and the answer is a creature too.
 - **First printing:** year and rarity come from each card's earliest paper printing.
 - **Stats:** wins, average guesses, streak and best streak, stored in the browser. "Give up" reveals the card and resets the streak.

@@ -62,7 +62,7 @@
 <main>
   <header>
     <h1>MTGDLE</h1>
-    <div class="sub">Guess the mystery Magic: The Gathering card. Cards worth over €1. Clues compare each card's first paper printing.</div>
+    <div class="sub">Guess the mystery Magic: The Gathering card. The 3,000 most popular cards worth over €1. Clues compare each card's first paper printing.</div>
   </header>
   <div class="stats" id="stats"></div>
   <div class="bar">
@@ -86,8 +86,7 @@
 const API = 'https://api.scryfall.com';
 const BASE_Q = 'game:paper eur>1 -t:basic -is:funny';   // cards worth over 1 euro
 const PAGE_SIZE = 175;
-const POOL_SIZE = 10000;           // upper bound; the real total from Scryfall is used when smaller
-const RANDOM_CHANCE = 0.1;         // chance of a fully random card (covers non-Commander cards)
+const POOL_SIZE = 3000;            // only the 3000 most popular (EDHREC rank) cards worth over 1 euro
 const RARITY = ['common','uncommon','rare','mythic'];
 const MAIN_TYPES = ['Artifact','Battle','Creature','Enchantment','Instant','Land','Planeswalker','Sorcery','Kindred','Tribal'];
 const COLOR_NAME = {W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'};
@@ -137,8 +136,8 @@ async function firstPrint(name) {
   return card;
 }
 
-/* ---------- popularity-weighted picking ---------- */
-// Rank r is drawn with weight ~ 1/sqrt(r), via inverse CDF: r = N * u^2.
+/* ---------- popularity-ranked pool ---------- */
+let pool = [];   // card names, index 0 = most popular
 async function pageNames(page) {
   const key = 'mtgdle-v4-page-' + page;
   const cached = store.get(key);
@@ -146,23 +145,24 @@ async function pageNames(page) {
   const r = await api(`/cards/search?q=${encodeURIComponent(BASE_Q)}&order=edhrec&unique=cards&page=${page}`);
   const names = r.data.map(c => c.name);
   store.set(key, names);
-  store.set('mtgdle-v4-total', r.total_cards);
   return names;
 }
-async function pickAnswerName(exclude) {
+async function loadPool() {
+  const pages = Math.ceil(POOL_SIZE / PAGE_SIZE);
+  const names = [];
+  for (let p = 1; p <= pages; p++) {
+    $('status').textContent = `Loading card list (first visit only)… ${p}/${pages}`;
+    names.push(...await pageNames(p));
+  }
+  pool = names.slice(0, POOL_SIZE);
+}
+// Index i is drawn with weight ~ 1/sqrt(i), via inverse CDF: i = N * u^2 (popular cards come up more often).
+function pickAnswerName(exclude) {
   for (let i = 0; i < 5; i++) {
-    let name;
-    if (Math.random() < RANDOM_CHANCE) {
-      name = (await api(`/cards/random?q=${encodeURIComponent(BASE_Q)}`)).name;
-    } else {
-      if (!store.get('mtgdle-v4-total')) await pageNames(1);
-      const size = Math.min(POOL_SIZE, store.get('mtgdle-v4-total', POOL_SIZE));
-      const rank = Math.max(1, Math.ceil(size * Math.random() ** 2));
-      const names = await pageNames(Math.ceil(rank / PAGE_SIZE));
-      name = names[(rank - 1) % PAGE_SIZE] || names[0];
-    }
+    const name = pool[Math.min(pool.length - 1, Math.floor(pool.length * Math.random() ** 2))];
     if (name !== exclude) return name;
   }
+  return pool[0];
 }
 
 /* ---------- comparison ---------- */
@@ -281,10 +281,11 @@ async function newRound(restore) {
   $('end').innerHTML = ''; $('status').textContent = 'Picking a card…'; render();
   try {
     const saved = restore === true ? store.get('mtgdle-round') : null;
+    if (!pool.length) await loadPool();
     const prev = answer && answer.name;
     if (saved) answer = await firstPrint(saved.answer);
     else for (let i = 0; i < 10; i++) {          // re-draw until a non-foil printing is above 1 euro
-      const c = await firstPrint(await pickAnswerName(prev));
+      const c = await firstPrint(pickAnswerName(prev));
       if (c.maxEur > 1 || i === 9) { answer = c; break; }
     }
     if (saved) for (const n of saved.guesses) guesses.push(await firstPrint(n));
@@ -314,24 +315,21 @@ $('giveup').onclick = () => {
 };
 
 /* ---------- autocomplete ---------- */
-let timer, items = [], sel = -1;
+let items = [], sel = -1;
 const q = $('q'), sugg = $('sugg');
 function closeSugg() { sugg.hidden = true; items = []; sel = -1; }
 function pick(name) { q.value = ''; closeSugg(); guess(name); }
 q.addEventListener('input', () => {
-  clearTimeout(timer);
-  const v = q.value.trim();
-  if (v.length < 2) return closeSugg();
-  timer = setTimeout(async () => {
-    try {
-      const r = await api(`/cards/search?q=${encodeURIComponent(v + ' ' + BASE_Q)}&unique=cards&order=edhrec`);
-      if (q.value.trim() !== v) return;
-      items = r.data.map(c => c.name).slice(0, 10); sel = -1;
-      sugg.innerHTML = '';
-      items.forEach(n => { const d = document.createElement('div'); d.textContent = n; d.onclick = () => pick(n); sugg.appendChild(d); });
-      sugg.hidden = !items.length;
-    } catch { closeSugg(); }
-  }, 220);
+  const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (q.value.trim().length < 2 || !pool.length) return closeSugg();
+  const hits = pool.filter(n => { const l = n.toLowerCase(); return words.every(w => l.includes(w)); });
+  const first = q.value.trim().toLowerCase();
+  // prefix matches first, then popularity order (pool is already ranked)
+  items = [...hits.filter(n => n.toLowerCase().startsWith(first)), ...hits.filter(n => !n.toLowerCase().startsWith(first))].slice(0, 10);
+  sel = -1;
+  sugg.innerHTML = '';
+  items.forEach(n => { const d = document.createElement('div'); d.textContent = n; d.onclick = () => pick(n); sugg.appendChild(d); });
+  sugg.hidden = !items.length;
 });
 q.addEventListener('keydown', e => {
   const kids = [...sugg.children];
