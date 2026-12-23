@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mtgdle</title>
+<title>Magicdle</title>
 <style>
   :root {
     --bg:#14121a; --panel:#1f1b29; --text:#eee9f7; --muted:#9a92b0;
@@ -64,7 +64,7 @@
 <body>
 <main>
   <header>
-    <h1>MTGDLE</h1>
+    <h1>MAGICDLE</h1>
     <div class="sub">Guess the mystery Magic: The Gathering card. Standard-legal cards, one new daily card. Clues compare each card's first paper printing.</div>
   </header>
   <div class="modes">
@@ -274,7 +274,7 @@ function render() {
 function shareText() {
   const sq = { good: '🟩', part: '🟨', bad: '🟥' };
   const lines = guesses.map(g => compare(g, answer, false).map(c => sq[c.cls]).join(''));
-  return `Mtgdle ${todayKey()} — ${won ? guesses.length : 'X'} guesses\n${lines.join('\n')}`;
+  return `Magicdle ${todayKey()} — ${won ? guesses.length : 'X'} guesses\n${lines.join('\n')}`;
 }
 function untilNextDaily() {
   const ms = Date.parse(dayOffset(todayKey(), 1)) - Date.now();

@@ -1,4 +1,4 @@
-# Mtgdle
+# Magicdle
 
 A Wordle-style guessing game for Magic: The Gathering cards. Guess cards by name; each guess is compared to the mystery card until you find it.
 
