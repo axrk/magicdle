@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mtgdle</title>
+<style>
+  :root {
+    --bg:#14121a; --panel:#1f1b29; --text:#eee9f7; --muted:#9a92b0;
+    --good:#2e9f5b; --part:#d29a1e; --bad:#b23a48; --accent:#8b6cf0;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui,sans-serif; }
+  main { max-width:1000px; margin:0 auto; padding:16px; }
+  header { text-align:center; margin-bottom:12px; }
+  h1 { margin:0; font-size:34px; letter-spacing:1px; }
+  .sub { color:var(--muted); }
+  .stats { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:12px 0; }
+  .stat { background:var(--panel); border-radius:10px; padding:6px 14px; text-align:center; min-width:84px; }
+  .stat b { display:block; font-size:20px; }
+  .stat span { color:var(--muted); font-size:11px; text-transform:uppercase; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:9px 16px; font:inherit; cursor:pointer; }
+  button.ghost { background:var(--panel); color:var(--text); }
+  .bar { display:flex; gap:8px; max-width:560px; margin:0 auto 12px; align-items:flex-start; }
+  .search { position:relative; flex:1; }
+  input { width:100%; padding:12px 14px; border-radius:10px; border:1px solid #3a3350; background:var(--panel); color:var(--text); font:inherit; }
+  input:disabled { opacity:.5; }
+  #sugg { position:absolute; left:0; right:0; top:100%; background:var(--panel); border:1px solid #3a3350; border-radius:10px; margin-top:4px; z-index:5; max-height:280px; overflow:auto; }
+  #sugg div { padding:9px 14px; cursor:pointer; }
+  #sugg div:hover, #sugg div.sel { background:#2c2640; }
+  #status { text-align:center; min-height:22px; color:var(--muted); margin-bottom:8px; }
+  .scroll { overflow-x:auto; }
+  .grid { display:grid; grid-template-columns:minmax(150px,1.6fr) repeat(var(--n),minmax(78px,1fr)); gap:6px; min-width:calc(150px + var(--n) * 84px); margin-bottom:6px; }
+  .head { color:var(--muted); font-size:12px; text-transform:uppercase; text-align:center; }
+  .cell { border-radius:8px; padding:8px 4px; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:58px; background:var(--panel); font-weight:600; font-size:13px; word-break:break-word; }
+  .cell.anim { animation:pop .35s both; }
+  .cell small { font-weight:400; opacity:.85; }
+  .good { background:var(--good); } .part { background:var(--part); } .bad { background:var(--bad); }
+  .name { align-items:flex-start; text-align:left; padding-left:10px; }
+  @keyframes pop { from { transform:scale(.6); opacity:0; } to { transform:none; opacity:1; } }
+  .end { background:var(--panel); border-radius:12px; padding:16px; text-align:center; margin:16px auto; max-width:460px; }
+  .end img { width:240px; max-width:100%; border-radius:12px; margin:8px 0; }
+  .end .row { display:flex; gap:8px; justify-content:center; margin-top:10px; }
+  .legend { color:var(--muted); font-size:13px; text-align:center; margin-top:18px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>MTGDLE</h1>
+    <div class="sub">Guess the mystery Magic: The Gathering card. Clues compare each card's first paper printing.</div>
+  </header>
+  <div class="stats" id="stats"></div>
+  <div class="bar">
+    <div class="search">
+      <input id="q" placeholder="Type a card name…" autocomplete="off" autofocus>
+      <div id="sugg" hidden></div>
+    </div>
+    <button id="giveup" class="ghost">Give up</button>
+  </div>
+  <div id="status">Loading…</div>
+  <div class="scroll"><div id="board"></div></div>
+  <div id="end"></div>
+  <div class="legend">
+    Green = match · Yellow = partial overlap · Red = no match · ▲ answer is higher · ▼ answer is lower<br>
+    Power/toughness columns appear once you guess a creature and the answer is one too.<br>
+    Card data and images from <a href="https://scryfall.com" style="color:inherit">Scryfall</a>. Not affiliated with Wizards of the Coast.
+  </div>
+</main>
+
+<script>
+const API = 'https://api.scryfall.com';
+const BASE_Q = 'game:paper -t:basic -is:funny';
+const PAGE_SIZE = 175;
+const POOL_SIZE = 5250;            // top N cards by EDHREC rank (30 pages)
+const RANDOM_CHANCE = 0.1;         // chance of a fully random card (covers non-Commander cards)
+const RARITY = ['common','uncommon','rare','mythic'];
+const MAIN_TYPES = ['Artifact','Battle','Creature','Enchantment','Instant','Land','Planeswalker','Sorcery','Kindred','Tribal'];
+const COLOR_NAME = {W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'};
+const BASE_COLS = ['Colors','Mana value','Type','Rarity','Year','Keywords'];
+
+const $ = id => document.getElementById(id);
+let answer = null, guesses = [], over = false, won = false, animateLatest = false, busy = false;
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+async function api(path) {
+  const res = await fetch(API + path);
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+
+/* ---------- card data ---------- */
+function normalise(c) {
+  const face = c.card_faces ? c.card_faces[0] : c;
+  const typeLine = c.type_line || face.type_line || '';
+  const front = typeLine.split('//')[0].split('—')[0];
+  const types = MAIN_TYPES.filter(t => front.includes(t));
+  return {
+    name: c.name,
+    colors: c.colors || face.colors || [],
+    mv: c.cmc,
+    types,
+    rarity: c.rarity,
+    year: +c.released_at.slice(0, 4),
+    set: c.set_name,
+    keywords: c.keywords || [],
+    power: c.power ?? face.power ?? null,
+    toughness: c.toughness ?? face.toughness ?? null,
+    img: (c.image_uris || face.image_uris || {}).normal || '',
+  };
+}
+// Earliest paper printing, so year/rarity are stable.
+async function firstPrint(name) {
+  const q = encodeURIComponent(`!"${name}" game:paper`);
+  const r = await api(`/cards/search?q=${q}&unique=prints&order=released&dir=asc`);
+  return normalise(r.data[0]);
+}
+
+/* ---------- popularity-weighted picking ---------- */
+// Rank r is drawn with weight ~ 1/sqrt(r), via inverse CDF: r = N * u^2.
+async function pageNames(page) {
+  const key = 'mtgdle-page-' + page;
+  const cached = store.get(key);
+  if (cached) return cached;
+  const r = await api(`/cards/search?q=${encodeURIComponent(BASE_Q)}&order=edhrec&unique=cards&page=${page}`);
+  const names = r.data.map(c => c.name);
+  store.set(key, names);
+  return names;
+}
+async function pickAnswerName(exclude) {
+  for (let i = 0; i < 5; i++) {
+    let name;
+    if (Math.random() < RANDOM_CHANCE) {
+      name = (await api(`/cards/random?q=${encodeURIComponent(BASE_Q)}`)).name;
+    } else {
+      const rank = Math.max(1, Math.ceil(POOL_SIZE * Math.random() ** 2));
+      const names = await pageNames(Math.ceil(rank / PAGE_SIZE));
+      name = names[(rank - 1) % PAGE_SIZE] || names[0];
+    }
+    if (name !== exclude) return name;
+  }
+}
+
+/* ---------- comparison ---------- */
+function setCmp(a, b) {
+  const A = new Set(a), B = new Set(b);
+  const inter = [...A].filter(x => B.has(x)).length;
+  if (A.size === B.size && inter === A.size) return 'good';
+  return inter > 0 ? 'part' : 'bad';
+}
+function numCmp(g, a) {
+  if (g === null || a === null) return g === a ? ['good', ''] : ['bad', ''];
+  const gn = parseFloat(g), an = parseFloat(a);
+  if (isNaN(gn) || isNaN(an)) return g === a ? ['good', ''] : ['bad', ''];
+  if (gn === an) return ['good', ''];
+  return ['bad', an > gn ? '▲' : '▼'];
+}
+const showPT = () => answer && answer.types.includes('Creature') &&
+  guesses.some(g => g.types.includes('Creature'));
+
+function compare(g, a, withPT) {
+  const [mvC, mvA] = numCmp(g.mv, a.mv);
+  const [yC, yA] = numCmp(g.year, a.year);
+  const gi = RARITY.indexOf(g.rarity), ai = RARITY.indexOf(a.rarity);
+  const rarityArrow = gi >= 0 && ai >= 0 && gi !== ai ? (ai > gi ? '▲' : '▼') : '';
+  const cells = [
+    { text: g.colors.length ? g.colors.map(c => COLOR_NAME[c]).join('/') : 'Colorless',
+      cls: (!g.colors.length && !a.colors.length) ? 'good' : setCmp(g.colors, a.colors) },
+    { text: g.mv, cls: mvC, arrow: mvA },
+    { text: g.types.join(' ') || '—', cls: setCmp(g.types, a.types) },
+    { text: g.rarity, cls: g.rarity === a.rarity ? 'good' : 'bad', arrow: rarityArrow },
+    { text: g.year, sub: g.set, cls: yC, arrow: yA },
+    { text: g.keywords.join(', ') || '—',
+      cls: (!g.keywords.length && !a.keywords.length) ? 'good' : setCmp(g.keywords, a.keywords) },
+  ];
+  if (withPT) {
+    const [pC, pA] = numCmp(g.power, a.power);
+    const [tC, tA] = numCmp(g.toughness, a.toughness);
+    cells.push({ text: g.power ?? '—', cls: pC, arrow: pA }, { text: g.toughness ?? '—', cls: tC, arrow: tA });
+  }
+  return cells;
+}
+
+/* ---------- rendering ---------- */
+function rowEl(g, animate, withPT) {
+  const row = document.createElement('div');
+  row.className = 'grid';
+  const n = document.createElement('div');
+  n.className = 'cell name'; n.textContent = g.name;
+  row.appendChild(n);
+  compare(g, answer, withPT).forEach((c, i) => {
+    const d = document.createElement('div');
+    d.className = `cell ${c.cls}` + (animate ? ' anim' : '');
+    if (animate) d.style.animationDelay = `${(i + 1) * 0.12}s`;
+    d.textContent = `${c.text}${c.arrow ? ' ' + c.arrow : ''}`;
+    if (c.sub) { const s = document.createElement('small'); s.textContent = c.sub; d.appendChild(s); }
+    row.appendChild(d);
+  });
+  return row;
+}
+function renderStats() {
+  const s = store.get('mtgdle-stats', { wins: 0, losses: 0, guesses: 0, streak: 0, best: 0 });
+  const avg = s.wins ? (s.guesses / s.wins).toFixed(1) : '–';
+  $('stats').innerHTML = [['Wins', s.wins], ['Avg guesses', avg], ['Streak', s.streak], ['Best streak', s.best], ['Given up', s.losses]]
+    .map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+}
+function render() {
+  const withPT = showPT();
+  const cols = [...BASE_COLS, ...(withPT ? ['Power', 'Toughness'] : [])];
+  const board = $('board');
+  board.innerHTML = '';
+  const head = document.createElement('div');
+  head.className = 'grid'; head.style.setProperty('--n', cols.length);
+  ['Card', ...cols].forEach(c => { const d = document.createElement('div'); d.className = 'head'; d.textContent = c; head.appendChild(d); });
+  board.appendChild(head);
+  [...guesses].reverse().forEach((g, i) => {
+    const row = rowEl(g, animateLatest && i === 0, withPT);
+    row.style.setProperty('--n', cols.length);
+    board.appendChild(row);
+  });
+  animateLatest = false;
+  $('status').textContent = over ? '' : (guesses.length ? `${guesses.length} guess${guesses.length === 1 ? '' : 'es'} so far` : 'Make your first guess');
+  $('q').disabled = over || busy;
+  $('giveup').hidden = over;
+  renderEnd();
+}
+function renderEnd() {
+  const el = $('end');
+  if (!over) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="end">
+    <h2>${won ? `Solved in ${guesses.length}!` : 'It was…'}</h2>
+    <div>${answer.name}</div>
+    ${answer.img ? `<img src="${answer.img}" alt="">` : ''}
+    <div class="row"><button id="next">Next card</button></div>
+  </div>`;
+  $('end').querySelector('img')?.setAttribute('alt', answer.name);
+  $('next').onclick = newRound;
+}
+
+/* ---------- game flow ---------- */
+function finish(didWin) {
+  over = true; won = didWin;
+  const s = store.get('mtgdle-stats', { wins: 0, losses: 0, guesses: 0, streak: 0, best: 0 });
+  if (didWin) { s.wins++; s.guesses += guesses.length; s.streak++; s.best = Math.max(s.best, s.streak); }
+  else { s.losses++; s.streak = 0; }
+  store.set('mtgdle-stats', s);
+  store.del('mtgdle-round');
+  renderStats();
+}
+function saveRound() { store.set('mtgdle-round', { answer: answer.name, guesses: guesses.map(g => g.name) }); }
+
+async function newRound(restore) {
+  over = false; won = false; guesses = []; busy = true; animateLatest = false;
+  $('end').innerHTML = ''; $('status').textContent = 'Picking a card…'; render();
+  try {
+    const saved = restore === true ? store.get('mtgdle-round') : null;
+    const name = saved ? saved.answer : await pickAnswerName(answer && answer.name);
+    answer = await firstPrint(name);
+    if (saved) for (const n of saved.guesses) guesses.push(await firstPrint(n));
+    if (!saved) saveRound();
+  } catch {
+    busy = false;
+    $('status').textContent = 'Could not reach Scryfall. Check your connection and reload.';
+    return;
+  }
+  busy = false; render(); $('q').focus();
+}
+
+async function guess(name) {
+  if (over || busy || guesses.some(g => g.name === name)) return;
+  busy = true; $('status').textContent = 'Checking…';
+  try {
+    const g = await firstPrint(name);
+    guesses.push(g); animateLatest = true;
+    if (g.name === answer.name) finish(true); else saveRound();
+  } catch { $('status').textContent = 'Card not found, try another.'; }
+  busy = false; render(); if (!over) $('q').focus();
+}
+$('giveup').onclick = () => {
+  if (over || busy || !answer) return;
+  if (!confirm('Give up and reset your streak?')) return;
+  finish(false); render();
+};
+
+/* ---------- autocomplete ---------- */
+let timer, items = [], sel = -1;
+const q = $('q'), sugg = $('sugg');
+function closeSugg() { sugg.hidden = true; items = []; sel = -1; }
+function pick(name) { q.value = ''; closeSugg(); guess(name); }
+q.addEventListener('input', () => {
+  clearTimeout(timer);
+  const v = q.value.trim();
+  if (v.length < 2) return closeSugg();
+  timer = setTimeout(async () => {
+    try {
+      const r = await api(`/cards/autocomplete?q=${encodeURIComponent(v)}`);
+      if (q.value.trim() !== v) return;
+      items = r.data; sel = -1;
+      sugg.innerHTML = '';
+      items.forEach(n => { const d = document.createElement('div'); d.textContent = n; d.onclick = () => pick(n); sugg.appendChild(d); });
+      sugg.hidden = !items.length;
+    } catch {}
+  }, 220);
+});
+q.addEventListener('keydown', e => {
+  const kids = [...sugg.children];
+  if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, kids.length - 1); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); e.preventDefault(); }
+  else if (e.key === 'Enter') { if (items.length) pick(items[Math.max(sel, 0)]); return; }
+  else if (e.key === 'Escape') return closeSugg();
+  kids.forEach((k, i) => k.classList.toggle('sel', i === sel));
+});
+document.addEventListener('click', e => { if (!e.target.closest('.search')) closeSugg(); });
+
+renderStats();
+newRound(true);
+</script>
+</body>
+</html>
