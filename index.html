@@ -18,6 +18,11 @@
   .modes { display:flex; gap:8px; justify-content:center; margin:12px 0 4px; }
   button.active { outline:2px solid var(--accent); }
   .note { text-align:center; color:var(--muted); font-size:13px; }
+  .art-frame { max-width:520px; margin:0 auto 12px; aspect-ratio:626/457; overflow:hidden; border-radius:12px; background:#0e0c13; }
+  .art-frame img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .8s ease, filter .8s ease; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-bottom:8px; }
+  .chip { background:var(--bad); padding:4px 12px; border-radius:999px; font-size:13px; font-weight:600; }
+  .chip.good { background:var(--good); }
   .stats { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:12px 0; }
   .stat { background:var(--panel); border-radius:10px; padding:6px 14px; text-align:center; min-width:84px; }
   .stat b { display:block; font-size:20px; }
@@ -69,6 +74,7 @@
   </header>
   <div class="modes">
     <button id="m-daily" class="ghost">Daily</button>
+    <button id="m-art" class="ghost">Art</button>
     <button id="m-practice" class="ghost">Practice</button>
   </div>
   <div class="note" id="modeNote"></div>
@@ -82,6 +88,7 @@
   </div>
   <div id="status">Loading…</div>
   <div id="end"></div>
+  <div id="art" hidden></div>
   <div class="scroll"><div id="board"></div></div>
   <div class="legend">
     Green = match · Yellow = partial overlap · Red = no match · ▲ answer is higher/later · ▼ answer is lower/earlier<br>Expansion: yellow = same year, different set. Price: green within 10%, yellow within 50% (cheapest non-foil printing, Cardmarket).<br>
@@ -131,6 +138,7 @@ function normalise(c) {
     power: c.power ?? face.power ?? null,
     toughness: c.toughness ?? face.toughness ?? null,
     img: (c.image_uris || face.image_uris || {}).normal || '',
+    art: (c.image_uris || face.image_uris || {}).art_crop || (c.image_uris || face.image_uris || {}).normal || '',
   };
 }
 // Earliest paper printing, so year/rarity are stable.
@@ -167,6 +175,7 @@ function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = 
 const todayKey = () => new Date().toISOString().slice(0, 10);        // new card at 00:00 UTC
 const dayOffset = (k, n) => new Date(Date.parse(k) + n * 864e5).toISOString().slice(0, 10);
 const dailyName = day => pool[weightedIndex(mulberry32(hash('mtgdle:' + day))())];
+const artName = day => pool[weightedIndex(mulberry32(hash('mtgdle-art:' + day))())];
 
 /* ---------- comparison ---------- */
 function setCmp(a, b) {
@@ -242,8 +251,8 @@ function rowEl(g, animate, withPT) {
   });
   return row;
 }
-const STATS_KEY = 'mtgdle-daily-stats';
-const getStats = () => store.get(STATS_KEY, { wins: 0, losses: 0, guesses: 0, streak: 0, best: 0, lastWin: null });
+const statsKey = () => mode === 'art' ? 'mtgdle-art-stats' : 'mtgdle-daily-stats';   // practice shows the daily stats
+const getStats = () => store.get(statsKey(), { wins: 0, losses: 0, guesses: 0, streak: 0, best: 0, lastWin: null });
 function renderStats() {
   const s = getStats();
   const streak = s.lastWin && s.lastWin >= dayOffset(todayKey(), -1) ? s.streak : 0;   // a missed day breaks the streak
@@ -251,7 +260,38 @@ function renderStats() {
   $('stats').innerHTML = [['Wins', s.wins], ['Avg guesses', avg], ['Streak', streak], ['Best streak', s.best], ['Given up', s.losses]]
     .map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
 }
+const ART_STEPS = [[4.5, 0], [3.5, 0], [2.8, 0], [2.2, 0], [1.8, 0], [1.45, 0], [1.2, 0], [1, 0]];   // [zoom, blur px]; zoom does the work, blur is available but unused
+function renderArt() {
+  const box = $('art');
+  let img = box.querySelector('img');
+  if (!img || img.dataset.src !== answer.art) {
+    box.innerHTML = '<div class="art-frame"><img alt="Mystery card art"></div><div class="chips" id="chips"></div>';
+    img = box.querySelector('img');
+    img.dataset.src = answer.art;
+    img.src = answer.art;
+    // fixed zoom point per card, kept away from the edges
+    img.style.transformOrigin = `${30 + hash(answer.name) % 41}% ${30 + hash(answer.name + 'y') % 41}%`;
+  }
+  const wrong = guesses.filter(g => g.name !== answer.name).length;
+  const [zoom, blur] = ART_STEPS[over ? ART_STEPS.length - 1 : Math.min(wrong, ART_STEPS.length - 1)];
+  img.style.transform = `scale(${zoom})`;
+  img.style.filter = blur ? `blur(${blur}px)` : 'none';
+  const chips = $('chips');
+  chips.innerHTML = '';
+  guesses.forEach(g => { const c = document.createElement('span'); c.className = 'chip' + (g.name === answer.name ? ' good' : ''); c.textContent = g.name; chips.appendChild(c); });
+  $('status').textContent = over ? '' : (wrong ? `${wrong} wrong guess${wrong === 1 ? '' : 'es'}. The picture zooms out with each one.` : 'Name the card from its art');
+}
 function render() {
+  const artMode = mode === 'art' && answer;
+  $('art').hidden = !artMode;
+  $('board').parentElement.hidden = !!artMode;
+  if (artMode) {
+    renderArt();
+    $('q').disabled = over || busy;
+    $('giveup').hidden = over;
+    renderEnd();
+    return;
+  }
   const withPT = showPT();
   const cols = [...BASE_COLS, ...(withPT ? ['Power', 'Toughness'] : [])];
   const board = $('board');
@@ -273,8 +313,10 @@ function render() {
 }
 function shareText() {
   const sq = { good: '🟩', part: '🟨', bad: '🟥' };
+  const head = `Magicdle${mode === 'art' ? ' Art' : ''} ${todayKey()} — ${won ? guesses.length : 'X'} guesses`;
+  if (mode === 'art') return `${head}\n${guesses.map(g => g.name === answer.name ? sq.good : sq.bad).join('')}`;
   const lines = guesses.map(g => compare(g, answer, false).map(c => sq[c.cls]).join(''));
-  return `Magicdle ${todayKey()} — ${won ? guesses.length : 'X'} guesses\n${lines.join('\n')}`;
+  return `${head}\n${lines.join('\n')}`;
 }
 function untilNextDaily() {
   const ms = Date.parse(dayOffset(todayKey(), 1)) - Date.now();
@@ -283,7 +325,7 @@ function untilNextDaily() {
 function renderEnd() {
   const el = $('end');
   if (!over) { el.innerHTML = ''; return; }
-  const daily = mode === 'daily';
+  const daily = mode !== 'practice';
   el.innerHTML = `<div class="end">
     <h2>${won ? `Solved in ${guesses.length}!` : 'It was…'}</h2>
     <div id="endName"></div>
@@ -308,44 +350,49 @@ function renderEnd() {
 }
 
 /* ---------- game flow ---------- */
-const DAILY_KEY = 'mtgdle-daily';
+const stateKey = () => mode === 'art' ? 'mtgdle-art' : 'mtgdle-daily';
 function saveRound(done = false) {
-  if (mode !== 'daily') return;       // practice rounds are not saved
-  store.set(DAILY_KEY, { day: todayKey(), guesses: guesses.map(g => g.name), done, won });
+  if (mode === 'practice') return;    // practice rounds are not saved
+  store.set(stateKey(), { day: todayKey(), guesses: guesses.map(g => g.name), done, won });
 }
 function finish(didWin) {
   over = true; won = didWin;
-  if (mode !== 'daily') return;       // only the daily card counts towards stats
+  if (mode === 'practice') return;    // only the daily and art cards count towards stats
   const s = getStats(), day = todayKey();
   if (didWin) {
     s.wins++; s.guesses += guesses.length;
     s.streak = s.lastWin === dayOffset(day, -1) ? s.streak + 1 : 1;
     s.lastWin = day; s.best = Math.max(s.best, s.streak);
   } else { s.losses++; s.streak = 0; }
-  store.set(STATS_KEY, s);
+  store.set(statsKey(), s);
   saveRound(true);
   renderStats();
 }
 
 async function startRound(m) {
   if (busy) return;
-  mode = m; over = false; won = false; guesses = []; busy = true; animateLatest = false;
+  const prev = answer && answer.name;
+  mode = m; over = false; won = false; guesses = []; busy = true; animateLatest = false; answer = null;   // no stale answer on screen while loading
   $('m-daily').classList.toggle('active', m === 'daily');
+  $('m-art').classList.toggle('active', m === 'art');
   $('m-practice').classList.toggle('active', m === 'practice');
-  $('modeNote').textContent = m === 'daily' ? `Daily card for ${todayKey()} (UTC). Same card for everyone.` : "Practice mode: random cards, doesn't count towards stats.";
+  $('modeNote').textContent = m === 'daily' ? `Daily card for ${todayKey()} (UTC). Same card for everyone.`
+    : m === 'art' ? `Art card for ${todayKey()} (UTC). Zoomed-in artwork that zooms out after each wrong guess.`
+    : "Practice mode: random cards, doesn't count towards stats.";
+  renderStats();
   $('end').innerHTML = ''; $('status').textContent = 'Loading…'; render();
   try {
     if (!pool.length) await loadPool();
-    if (m === 'daily') {
+    if (m === 'daily' || m === 'art') {
       const day = todayKey();
-      answer = await firstPrint(dailyName(day));
-      const saved = store.get(DAILY_KEY);
+      answer = await firstPrint(m === 'art' ? artName(day) : dailyName(day));
+      const saved = store.get(stateKey());
       if (saved && saved.day === day) {
-        for (const n of saved.guesses) guesses.push(await firstPrint(n));
+        for (const n of saved.guesses) guesses.push(m === 'art' ? { name: n } : await firstPrint(n));
         over = !!saved.done; won = !!saved.won;
       }
     } else {
-      answer = await firstPrint(pickRandomName(answer && answer.name));
+      answer = await firstPrint(pickRandomName(prev));
     }
   } catch {
     busy = false;
@@ -357,6 +404,12 @@ async function startRound(m) {
 
 async function guess(name) {
   if (over || busy || guesses.some(g => g.name === name)) return;
+  if (mode === 'art') {                // art mode compares names only, no lookup needed
+    guesses.push({ name });
+    if (name === answer.name) finish(true); else saveRound();
+    render(); if (!over) $('q').focus();
+    return;
+  }
   busy = true; $('status').textContent = 'Checking…';
   try {
     const g = await firstPrint(name);
@@ -367,10 +420,11 @@ async function guess(name) {
 }
 $('giveup').onclick = () => {
   if (over || busy || !answer) return;
-  if (!confirm(mode === 'daily' ? "Give up on today's card? This resets your streak." : 'Reveal the card?')) return;
+  if (!confirm(mode !== 'practice' ? "Give up on today's card? This resets your streak." : 'Reveal the card?')) return;
   finish(false); render();
 };
 $('m-daily').onclick = () => { if (mode !== 'daily') startRound('daily'); };
+$('m-art').onclick = () => { if (mode !== 'art') startRound('art'); };
 $('m-practice').onclick = () => { if (mode !== 'practice') startRound('practice'); };
 
 /* ---------- autocomplete ---------- */
