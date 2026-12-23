@@ -260,7 +260,9 @@ function renderStats() {
   $('stats').innerHTML = [['Wins', s.wins], ['Avg guesses', avg], ['Streak', streak], ['Best streak', s.best], ['Given up', s.losses]]
     .map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
 }
-const ART_STEPS = [[4.5, 0], [3.5, 0], [2.8, 0], [2.2, 0], [1.8, 0], [1.45, 0], [1.2, 0], [1, 0]];   // [zoom, blur px]; zoom does the work, blur is available but unused
+// Art mode has 3 tries: 1) zoom + blur, 2) zoom only, 3) the full artwork. A third wrong guess reveals the card.
+const ART_STEPS = [[4, 1.5], [2.2, 0], [1, 0]];   // [zoom, blur px]
+const ART_TRIES = ART_STEPS.length;
 function renderArt() {
   const box = $('art');
   let img = box.querySelector('img');
@@ -273,13 +275,14 @@ function renderArt() {
     img.style.transformOrigin = `${30 + hash(answer.name) % 41}% ${30 + hash(answer.name + 'y') % 41}%`;
   }
   const wrong = guesses.filter(g => g.name !== answer.name).length;
-  const [zoom, blur] = ART_STEPS[over ? ART_STEPS.length - 1 : Math.min(wrong, ART_STEPS.length - 1)];
+  const [zoom, blur] = ART_STEPS[over ? ART_TRIES - 1 : Math.min(wrong, ART_TRIES - 1)];
   img.style.transform = `scale(${zoom})`;
   img.style.filter = blur ? `blur(${blur}px)` : 'none';
   const chips = $('chips');
   chips.innerHTML = '';
   guesses.forEach(g => { const c = document.createElement('span'); c.className = 'chip' + (g.name === answer.name ? ' good' : ''); c.textContent = g.name; chips.appendChild(c); });
-  $('status').textContent = over ? '' : (wrong ? `${wrong} wrong guess${wrong === 1 ? '' : 'es'}. The picture zooms out with each one.` : 'Name the card from its art');
+  const hint = ['Zoomed in and blurred', 'Zoomed in, no blur', 'The full artwork'][wrong] || '';
+  $('status').textContent = over ? '' : `Try ${wrong + 1} of ${ART_TRIES}: ${hint}`;
 }
 function render() {
   const artMode = mode === 'art' && answer;
@@ -313,7 +316,7 @@ function render() {
 }
 function shareText() {
   const sq = { good: '🟩', part: '🟨', bad: '🟥' };
-  const head = `Magicdle${mode === 'art' ? ' Art' : ''} ${todayKey()} — ${won ? guesses.length : 'X'} guesses`;
+  const head = `Magicdle${mode === 'art' ? ' Art' : ''} ${todayKey()} — ${won ? guesses.length : 'X'}${mode === 'art' ? '/' + ART_TRIES : ' guesses'}`;
   if (mode === 'art') return `${head}\n${guesses.map(g => g.name === answer.name ? sq.good : sq.bad).join('')}`;
   const lines = guesses.map(g => compare(g, answer, false).map(c => sq[c.cls]).join(''));
   return `${head}\n${lines.join('\n')}`;
@@ -377,7 +380,7 @@ async function startRound(m) {
   $('m-art').classList.toggle('active', m === 'art');
   $('m-practice').classList.toggle('active', m === 'practice');
   $('modeNote').textContent = m === 'daily' ? `Daily card for ${todayKey()} (UTC). Same card for everyone.`
-    : m === 'art' ? `Art card for ${todayKey()} (UTC). Zoomed-in artwork that zooms out after each wrong guess.`
+    : m === 'art' ? `Art card for ${todayKey()} (UTC). Three tries: zoom + blur, zoom, then the full art.`
     : "Practice mode: random cards, doesn't count towards stats.";
   renderStats();
   $('end').innerHTML = ''; $('status').textContent = 'Loading…'; render();
@@ -390,6 +393,7 @@ async function startRound(m) {
       if (saved && saved.day === day) {
         for (const n of saved.guesses) guesses.push(m === 'art' ? { name: n } : await firstPrint(n));
         over = !!saved.done; won = !!saved.won;
+        if (m === 'art' && !over && guesses.length >= ART_TRIES) finish(false);   // saved before the 3-try limit
       }
     } else {
       answer = await firstPrint(pickRandomName(prev));
@@ -406,7 +410,9 @@ async function guess(name) {
   if (over || busy || guesses.some(g => g.name === name)) return;
   if (mode === 'art') {                // art mode compares names only, no lookup needed
     guesses.push({ name });
-    if (name === answer.name) finish(true); else saveRound();
+    if (name === answer.name) finish(true);
+    else if (guesses.length >= ART_TRIES) finish(false);   // out of tries: reveal the card
+    else saveRound();
     render(); if (!over) $('q').focus();
     return;
   }

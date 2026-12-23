@@ -3,7 +3,7 @@
 A Wordle-style guessing game for Magic: The Gathering cards. Guess cards by name; each guess is compared to the mystery card until you find it.
 
 - **Daily card.** One mystery card per day, the same for everyone. It changes at 00:00 UTC. Progress is saved in the browser, and you can copy an emoji result grid.
-- **Art mode.** A separate daily card, shown only as its artwork, zoomed in a lot. It zooms out after each wrong guess. There is no clue grid, and guesses are checked by name. It has its own saved progress, streak and stats.
+- **Art mode.** A separate daily card, shown only as its artwork. You get three tries: 1) zoomed in and blurred, 2) zoomed in, 3) the full artwork (no name or text box). A third wrong guess reveals the card and counts as a loss. There is no clue grid, and guesses are checked by name. It has its own saved progress, streak and stats.
 - **Practice mode.** Unlimited random rounds. They don't count towards stats.
 - **Standard only.** The card list (`pool.json`) is every paper card legal in Standard (Scryfall's `legal:standard`), basic lands excluded, most popular first.
 - **Popularity-weighted answers.** The daily and practice cards are drawn from that list with a bias toward the most popular cards (EDHREC rank). Autocomplete searches the same list.
