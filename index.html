@@ -15,6 +15,9 @@
   header { text-align:center; margin-bottom:12px; }
   h1 { margin:0; font-size:34px; letter-spacing:1px; }
   .sub { color:var(--muted); }
+  .modes { display:flex; gap:8px; justify-content:center; margin:12px 0 4px; }
+  button.active { outline:2px solid var(--accent); }
+  .note { text-align:center; color:var(--muted); font-size:13px; }
   .stats { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:12px 0; }
   .stat { background:var(--panel); border-radius:10px; padding:6px 14px; text-align:center; min-width:84px; }
   .stat b { display:block; font-size:20px; }
@@ -62,8 +65,13 @@
 <main>
   <header>
     <h1>MTGDLE</h1>
-    <div class="sub">Guess the mystery Magic: The Gathering card. Standard-legal cards. Clues compare each card's first paper printing.</div>
+    <div class="sub">Guess the mystery Magic: The Gathering card. Standard-legal cards, one new daily card. Clues compare each card's first paper printing.</div>
   </header>
+  <div class="modes">
+    <button id="m-daily" class="ghost">Daily</button>
+    <button id="m-practice" class="ghost">Practice</button>
+  </div>
+  <div class="note" id="modeNote"></div>
   <div class="stats" id="stats"></div>
   <div class="bar">
     <div class="search">
@@ -84,15 +92,13 @@
 
 <script>
 const API = 'https://api.scryfall.com';
-const BASE_Q = 'game:paper legal:standard -t:basic -is:funny';   // Standard-legal cards
-const PAGE_SIZE = 175;
 const RARITY = ['common','uncommon','rare','mythic'];
 const MAIN_TYPES = ['Artifact','Battle','Creature','Enchantment','Instant','Land','Planeswalker','Sorcery','Kindred','Tribal'];
 const COLOR_NAME = {W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'};
 const BASE_COLS = ['Colors','Mana value','Type','Rarity','Expansion','Price','Keywords'];
 
 const $ = id => document.getElementById(id);
-let answer = null, guesses = [], over = false, won = false, animateLatest = false, busy = false;
+let mode = 'daily', answer = null, guesses = [], over = false, won = false, animateLatest = false, busy = false;
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -138,35 +144,29 @@ async function firstPrint(name) {
   return card;
 }
 
-/* ---------- popularity-ranked pool ---------- */
-let pool = [];   // card names, index 0 = most popular
-async function pageNames(page) {
-  const key = 'mtgdle-v5-page-' + page;
-  const cached = store.get(key);
-  if (cached) return cached;
-  const r = await api(`/cards/search?q=${encodeURIComponent(BASE_Q)}&order=edhrec&unique=cards&page=${page}`);
-  const out = { names: r.data.map(c => c.name), total: r.total_cards };
-  store.set(key, out);
-  return out;
-}
+/* ---------- card list + picking ---------- */
+// pool.json is built by scripts/build-pool.py: Standard-legal cards, most popular (EDHREC rank) first.
+// Shipping it with the site keeps the daily card identical for every player.
+let pool = [];
 async function loadPool() {
-  const first = await pageNames(1);
-  const pages = Math.ceil(first.total / PAGE_SIZE);
-  const names = [...first.names];
-  for (let p = 2; p <= pages; p++) {
-    $('status').textContent = `Loading card list (first visit only)… ${p}/${pages}`;
-    names.push(...(await pageNames(p)).names);
-  }
-  pool = names;
+  const r = await fetch('pool.json');
+  if (!r.ok) throw new Error('pool');
+  pool = (await r.json()).names;
 }
 // Index i is drawn with weight ~ 1/sqrt(i), via inverse CDF: i = N * u^2 (popular cards come up more often).
-function pickAnswerName(exclude) {
+const weightedIndex = u => Math.min(pool.length - 1, Math.floor(pool.length * u * u));
+function pickRandomName(exclude) {
   for (let i = 0; i < 5; i++) {
-    const name = pool[Math.min(pool.length - 1, Math.floor(pool.length * Math.random() ** 2))];
+    const name = pool[weightedIndex(Math.random())];
     if (name !== exclude) return name;
   }
   return pool[0];
 }
+function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const todayKey = () => new Date().toISOString().slice(0, 10);        // new card at 00:00 UTC
+const dayOffset = (k, n) => new Date(Date.parse(k) + n * 864e5).toISOString().slice(0, 10);
+const dailyName = day => pool[weightedIndex(mulberry32(hash('mtgdle:' + day))())];
 
 /* ---------- comparison ---------- */
 function setCmp(a, b) {
@@ -242,10 +242,13 @@ function rowEl(g, animate, withPT) {
   });
   return row;
 }
+const STATS_KEY = 'mtgdle-daily-stats';
+const getStats = () => store.get(STATS_KEY, { wins: 0, losses: 0, guesses: 0, streak: 0, best: 0, lastWin: null });
 function renderStats() {
-  const s = store.get('mtgdle-stats', { wins: 0, losses: 0, guesses: 0, streak: 0, best: 0 });
+  const s = getStats();
+  const streak = s.lastWin && s.lastWin >= dayOffset(todayKey(), -1) ? s.streak : 0;   // a missed day breaks the streak
   const avg = s.wins ? (s.guesses / s.wins).toFixed(1) : '–';
-  $('stats').innerHTML = [['Wins', s.wins], ['Avg guesses', avg], ['Streak', s.streak], ['Best streak', s.best], ['Given up', s.losses]]
+  $('stats').innerHTML = [['Wins', s.wins], ['Avg guesses', avg], ['Streak', streak], ['Best streak', s.best], ['Given up', s.losses]]
     .map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
 }
 function render() {
@@ -268,48 +271,88 @@ function render() {
   $('giveup').hidden = over;
   renderEnd();
 }
+function shareText() {
+  const sq = { good: '🟩', part: '🟨', bad: '🟥' };
+  const lines = guesses.map(g => compare(g, answer, false).map(c => sq[c.cls]).join(''));
+  return `Mtgdle ${todayKey()} — ${won ? guesses.length : 'X'} guesses\n${lines.join('\n')}`;
+}
+function untilNextDaily() {
+  const ms = Date.parse(dayOffset(todayKey(), 1)) - Date.now();
+  return `${Math.floor(ms / 36e5)}h ${Math.floor(ms % 36e5 / 6e4)}m`;
+}
 function renderEnd() {
   const el = $('end');
   if (!over) { el.innerHTML = ''; return; }
+  const daily = mode === 'daily';
   el.innerHTML = `<div class="end">
     <h2>${won ? `Solved in ${guesses.length}!` : 'It was…'}</h2>
-    <div>${answer.name}</div>
+    <div id="endName"></div>
     ${answer.img ? `<img src="${answer.img}" alt="">` : ''}
-    <div class="row"><button id="next">Next card</button></div>
+    ${daily ? '<div><pre id="share"></pre></div>' : ''}
+    <div class="row">
+      ${daily ? '<button id="copy">Copy result</button><button id="toPractice" class="ghost">Play practice</button>'
+              : '<button id="next">Next card</button>'}
+    </div>
+    ${daily ? `<div class="note" style="margin-top:10px">Next daily card in ${untilNextDaily()}</div>` : ''}
   </div>`;
-  $('end').querySelector('img')?.setAttribute('alt', answer.name);
-  $('next').onclick = newRound;
+  $('endName').textContent = answer.name;
+  el.querySelector('img')?.setAttribute('alt', answer.name);
+  if (daily) {
+    $('share').textContent = shareText();
+    $('copy').onclick = () => navigator.clipboard.writeText(shareText()).then(() => $('copy').textContent = 'Copied!');
+    $('toPractice').onclick = () => startRound('practice');
+  } else {
+    $('next').onclick = () => startRound('practice');
+  }
   el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 /* ---------- game flow ---------- */
+const DAILY_KEY = 'mtgdle-daily';
+function saveRound(done = false) {
+  if (mode !== 'daily') return;       // practice rounds are not saved
+  store.set(DAILY_KEY, { day: todayKey(), guesses: guesses.map(g => g.name), done, won });
+}
 function finish(didWin) {
   over = true; won = didWin;
-  const s = store.get('mtgdle-stats', { wins: 0, losses: 0, guesses: 0, streak: 0, best: 0 });
-  if (didWin) { s.wins++; s.guesses += guesses.length; s.streak++; s.best = Math.max(s.best, s.streak); }
-  else { s.losses++; s.streak = 0; }
-  store.set('mtgdle-stats', s);
-  store.del('mtgdle-round');
+  if (mode !== 'daily') return;       // only the daily card counts towards stats
+  const s = getStats(), day = todayKey();
+  if (didWin) {
+    s.wins++; s.guesses += guesses.length;
+    s.streak = s.lastWin === dayOffset(day, -1) ? s.streak + 1 : 1;
+    s.lastWin = day; s.best = Math.max(s.best, s.streak);
+  } else { s.losses++; s.streak = 0; }
+  store.set(STATS_KEY, s);
+  saveRound(true);
   renderStats();
 }
-function saveRound() { store.set('mtgdle-round', { answer: answer.name, guesses: guesses.map(g => g.name) }); }
 
-async function newRound(restore) {
-  over = false; won = false; guesses = []; busy = true; animateLatest = false;
-  $('end').innerHTML = ''; $('status').textContent = 'Picking a card…'; render();
+async function startRound(m) {
+  if (busy) return;
+  mode = m; over = false; won = false; guesses = []; busy = true; animateLatest = false;
+  $('m-daily').classList.toggle('active', m === 'daily');
+  $('m-practice').classList.toggle('active', m === 'practice');
+  $('modeNote').textContent = m === 'daily' ? `Daily card for ${todayKey()} (UTC). Same card for everyone.` : "Practice mode: random cards, doesn't count towards stats.";
+  $('end').innerHTML = ''; $('status').textContent = 'Loading…'; render();
   try {
-    const saved = restore === true ? store.get('mtgdle-round') : null;
     if (!pool.length) await loadPool();
-    const prev = answer && answer.name;
-    answer = await firstPrint(saved ? saved.answer : pickAnswerName(prev));
-    if (saved) for (const n of saved.guesses) guesses.push(await firstPrint(n));
-    if (!saved) saveRound();
+    if (m === 'daily') {
+      const day = todayKey();
+      answer = await firstPrint(dailyName(day));
+      const saved = store.get(DAILY_KEY);
+      if (saved && saved.day === day) {
+        for (const n of saved.guesses) guesses.push(await firstPrint(n));
+        over = !!saved.done; won = !!saved.won;
+      }
+    } else {
+      answer = await firstPrint(pickRandomName(answer && answer.name));
+    }
   } catch {
     busy = false;
-    $('status').textContent = 'Could not reach Scryfall. Check your connection and reload.';
+    $('status').textContent = 'Could not load the cards. Check your connection and reload.';
     return;
   }
-  busy = false; render(); $('q').focus();
+  busy = false; render(); if (!over) $('q').focus();
 }
 
 async function guess(name) {
@@ -324,9 +367,11 @@ async function guess(name) {
 }
 $('giveup').onclick = () => {
   if (over || busy || !answer) return;
-  if (!confirm('Give up and reset your streak?')) return;
+  if (!confirm(mode === 'daily' ? "Give up on today's card? This resets your streak." : 'Reveal the card?')) return;
   finish(false); render();
 };
+$('m-daily').onclick = () => { if (mode !== 'daily') startRound('daily'); };
+$('m-practice').onclick = () => { if (mode !== 'practice') startRound('practice'); };
 
 /* ---------- autocomplete ---------- */
 let items = [], sel = -1;
@@ -356,7 +401,7 @@ q.addEventListener('keydown', e => {
 document.addEventListener('click', e => { if (!e.target.closest('.search')) closeSugg(); });
 
 renderStats();
-newRound(true);
+startRound('daily');
 </script>
 </body>
 </html>

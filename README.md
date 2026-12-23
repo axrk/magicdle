@@ -2,12 +2,13 @@
 
 A Wordle-style guessing game for Magic: The Gathering cards. Guess cards by name; each guess is compared to the mystery card until you find it.
 
-- **Unlimited play.** A new random card starts after each win or give-up.
-- **Standard only.** The card list is every paper card legal in Standard (Scryfall's `legal:standard`), basic lands excluded.
-- **Popularity-weighted answers.** Answers are drawn from that list with a bias toward the most popular cards (EDHREC rank). Autocomplete searches the same list.
+- **Daily card.** One mystery card per day, the same for everyone. It changes at 00:00 UTC. Progress is saved in the browser, and you can copy an emoji result grid.
+- **Practice mode.** Unlimited random rounds. They don't count towards stats.
+- **Standard only.** The card list (`pool.json`) is every paper card legal in Standard (Scryfall's `legal:standard`), basic lands excluded, most popular first.
+- **Popularity-weighted answers.** The daily and practice cards are drawn from that list with a bias toward the most popular cards (EDHREC rank). Autocomplete searches the same list.
 - **Clues:** colors, mana value, type, rarity, expansion, price, keywords. Expansion is compared by set and release date (green = same set, yellow = same year). Price is the cheapest non-foil Cardmarket price and is green within 10%, yellow within 50%. Power/toughness columns appear once you guess a creature and the answer is a creature too.
 - **First printing:** expansion and rarity come from each card's earliest paper printing.
-- **Stats:** wins, average guesses, streak and best streak, stored in the browser. "Give up" reveals the card and resets the streak.
+- **Stats:** daily wins, average guesses, streak and best streak, stored in the browser. A missed day breaks the streak, and "Give up" on the daily card resets it.
 
 ## Run locally
 
@@ -24,3 +25,13 @@ Then open http://localhost:8000.
 Host `index.html` on any static host, for example GitHub Pages. Card data and images come from the [Scryfall API](https://scryfall.com/docs/api), called straight from the player's browser. The page caches pool pages in `localStorage` and debounces autocomplete to keep request rates modest.
 
 Card data and images are from Scryfall. Not affiliated with Wizards of the Coast.
+
+## Updating the card list
+
+`pool.json` is generated, not hand-edited. Rebuild it when new sets arrive or cards rotate:
+
+```bash
+python3 scripts/build-pool.py
+```
+
+The daily card is picked from this list by date, so rebuilding it changes which card future days map to. Rebuild occasionally, not daily. The daily card is computed in the browser, so anyone reading the code could work it out in advance.
