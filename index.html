@@ -131,7 +131,10 @@ function normalise(c) {
 async function firstPrint(name) {
   const q = encodeURIComponent(`!"${name}" game:paper`);
   const r = await api(`/cards/search?q=${q}&unique=prints&order=released&dir=asc`);
-  return normalise(r.data[0]);
+  const card = normalise(r.data[0]);
+  // Highest non-foil price across printings (Scryfall's eur>1 filter also counts foils).
+  card.maxEur = Math.max(0, ...r.data.map(c => parseFloat(c.prices && c.prices.eur) || 0));
+  return card;
 }
 
 /* ---------- popularity-weighted picking ---------- */
@@ -278,8 +281,12 @@ async function newRound(restore) {
   $('end').innerHTML = ''; $('status').textContent = 'Picking a card…'; render();
   try {
     const saved = restore === true ? store.get('mtgdle-round') : null;
-    const name = saved ? saved.answer : await pickAnswerName(answer && answer.name);
-    answer = await firstPrint(name);
+    const prev = answer && answer.name;
+    if (saved) answer = await firstPrint(saved.answer);
+    else for (let i = 0; i < 10; i++) {          // re-draw until a non-foil printing is above 1 euro
+      const c = await firstPrint(await pickAnswerName(prev));
+      if (c.maxEur > 1 || i === 9) { answer = c; break; }
+    }
     if (saved) for (const n of saved.guesses) guesses.push(await firstPrint(n));
     if (!saved) saveRound();
   } catch {
