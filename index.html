@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Magicdle</title>
-<meta name="description" content="Magicdle: a daily Magic: The Gathering card guessing game. Clues, blurred art, and unlimited practice.">
+<meta name="description" content="Magicdle: a daily Magic: The Gathering card guessing game. Classic clues, blurred artwork, and unlimited practice.">
 <meta name="theme-color" content="#120b24">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%AD%90%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -21,65 +21,95 @@
 <meta name="twitter:image" content="https://axrk.github.io/magicdle/preview.png">
 <style>
   :root {
-    --bg:#120b24; --panel:#1e1438; --panel2:#2a1d4d; --line:#ffffff17;
-    --text:#f3eeff; --muted:#a99bd1; --accent:#8b5cf6; --accent2:#c4b5fd;
+    --bg:#120b24; --panel:#1e1438; --panel2:#2a1d4d; --line:#ffffff17; --line2:#ffffff2b;
+    --text:#f3eeff; --muted:#a99bd1; --accent:#8b5cf6; --accent2:#c4b5fd; --on-accent:#fff;
     --good:#22a15b; --part:#e3a82a; --bad:#c2415a;
   }
   * { box-sizing:border-box; }
   body { margin:0; min-height:100vh; color:var(--text);
     font:15px/1.45 ui-rounded,"SF Pro Rounded","Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
     background:radial-gradient(900px 480px at 50% -8%, #4a2a9a66, transparent 70%) no-repeat, var(--bg); background-attachment:fixed; }
-  main { max-width:1000px; margin:0 auto; padding:20px 16px 40px; }
+  body { display:flex; flex-direction:column; }
+  main { flex:1 0 auto; width:100%; max-width:1000px; margin:0 auto; padding:20px 16px 24px; }
   header { text-align:center; margin-bottom:10px; }
   h1 { margin:0; font-size:42px; font-weight:900; letter-spacing:.5px; display:flex; gap:10px; align-items:center; justify-content:center; }
   h1 .star { font-size:40px; filter:drop-shadow(0 4px 14px #fbbf2466); }
   h1 .word { background:linear-gradient(90deg,#fff,var(--accent2) 70%,#a78bfa); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:transparent; }
   .sub { color:var(--muted); max-width:640px; margin:6px auto 0; font-size:14px; }
-  .modes { display:flex; gap:4px; width:fit-content; margin:16px auto 6px; padding:4px; background:var(--panel); border:1px solid var(--line); border-radius:999px; }
-  .modes + .modes { margin-top:8px; }
-  .modes button { background:transparent; color:var(--muted); border-radius:999px; padding:8px 22px; font-weight:800; box-shadow:none; }
-  .modes button:hover { color:var(--text); }
-  .modes button.active { background:linear-gradient(135deg,#9d7bff,#6d3df0); color:#fff; box-shadow:0 4px 16px #8b5cf655; }
-  .note { text-align:center; color:var(--muted); font-size:13px; }
-  .art-frame { max-width:520px; margin:0 auto 12px; aspect-ratio:626/457; overflow:hidden; border-radius:18px; background:#0b0618; border:1px solid var(--line); box-shadow:0 10px 40px #0008; }
-  .art-frame img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .6s ease, filter .6s ease; }
-  .chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-bottom:8px; }
-  .chip { background:var(--bad); padding:4px 12px; border-radius:999px; font-size:13px; font-weight:700; }
-  .chip.good { background:var(--good); }
+  .games { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; max-width:560px; margin:18px auto 12px; }
+  .tile { display:flex; flex-direction:column; align-items:center; gap:2px; text-align:center; background:var(--panel); color:var(--text); border:2px solid transparent; border-radius:18px; padding:14px 8px 12px; font-weight:400; box-shadow:none; }
+  .tile:hover { border-color:var(--line2); filter:none; }
+  .tile.active { border-color:var(--accent); background:var(--panel2); box-shadow:0 8px 28px #6d3df033; }
+  .tile .ic { font-size:28px; line-height:1.1; }
+  .tile .nm { font-size:18px; font-weight:800; }
+  .tile.active .nm { color:var(--accent2); }
+  .tile .ds { font-size:12px; color:var(--muted); }
+  .tile .st { margin-top:6px; font-size:11px; font-weight:700; padding:2px 10px; border-radius:999px; background:#0d0719; color:var(--muted); min-height:20px; }
+  .tile .st:empty { visibility:hidden; }
+  .tile .st.good { background:var(--good); color:#fff; } .tile .st.part { background:var(--part); color:#1b1230; } .tile .st.bad { background:var(--bad); color:#fff; }
+  .seg { display:flex; width:max-content; margin:0 auto; background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:4px; gap:4px; }
+  .seg button { background:transparent; color:var(--muted); border-radius:999px; padding:8px 20px; font-weight:800; box-shadow:none; }
+  .seg button:hover { color:var(--text); filter:none; }
+  .seg button.active { background:linear-gradient(135deg,#9d7bff,#6d3df0); color:#fff; box-shadow:0 4px 16px #8b5cf655; }
+  button { background:linear-gradient(135deg,#9d7bff,#6d3df0); color:var(--on-accent); border:0; border-radius:12px; padding:10px 18px; font:inherit; font-weight:800; cursor:pointer; box-shadow:0 4px 14px #8b5cf644; transition:transform .12s, filter .12s; }
+  button:hover { filter:brightness(1.1); } button:active { transform:scale(.97); }
+  button.ghost { background:var(--panel2); color:var(--text); box-shadow:none; border:1px solid var(--line); font-weight:700; }
+  button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
+  .note { text-align:center; color:var(--muted); font-size:13px; margin:10px 0 4px; }
+  details.rules { max-width:640px; margin:12px auto; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:10px 16px; color:var(--muted); font-size:14px; }
+  details.rules summary { cursor:pointer; color:var(--text); font-weight:800; }
+  details.rules p { margin:8px 0; }
+  details.rules ul { margin:6px 0 4px; padding-left:20px; }
+  details.rules b { color:var(--text); }
+  .legend { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .legend span { padding:2px 10px; border-radius:999px; color:#fff; font-size:12px; font-weight:700; }
+  .legend .good { background:var(--good); } .legend .part { background:var(--part); color:#1b1230; } .legend .bad { background:var(--bad); }
   .stats { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:14px 0; }
-  .stat { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:8px 14px; text-align:center; min-width:88px; }
+  .stat { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:8px 14px; text-align:center; min-width:92px; }
   .stat b { display:block; font-size:22px; font-weight:900; color:var(--accent2); }
   .stat span { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.4px; }
-  button { background:linear-gradient(135deg,#9d7bff,#6d3df0); color:#fff; border:0; border-radius:12px; padding:10px 18px; font:inherit; font-weight:800; cursor:pointer; box-shadow:0 4px 14px #8b5cf644; transition:transform .12s, filter .12s; }
-  button:hover { filter:brightness(1.1); } button:active { transform:scale(.97); }
-  button.ghost { background:var(--panel2); color:var(--text); box-shadow:none; border:1px solid var(--line); }
+  .art-frame { max-width:520px; margin:0 auto 12px; aspect-ratio:626/457; overflow:hidden; border-radius:18px; background:#0b0618; border:1px solid var(--line); box-shadow:0 10px 40px #0008; }
+  .art-frame img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .6s ease, filter .6s ease; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin:0 auto 8px; max-width:620px; }
+  .chip { background:var(--bad); padding:4px 12px; border-radius:999px; font-size:13px; font-weight:700; }
   .bar { display:flex; gap:8px; max-width:580px; margin:0 auto 12px; align-items:flex-start; }
   .search { position:relative; flex:1; }
-  input { width:100%; padding:13px 16px; border-radius:14px; border:1px solid #ffffff22; background:var(--panel); color:var(--text); font:inherit; font-size:16px; }
+  input { width:100%; padding:13px 16px; border-radius:14px; border:1px solid var(--line2); background:var(--panel); color:var(--text); font:inherit; font-size:16px; }
   input::placeholder { color:#8f81b8; }
   input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 4px #8b5cf633; }
   input:disabled { opacity:.5; }
-  #sugg { position:absolute; left:0; right:0; top:100%; background:var(--panel2); border:1px solid #ffffff22; border-radius:14px; margin-top:6px; z-index:5; max-height:280px; overflow:auto; box-shadow:0 14px 40px #000a; }
+  #sugg { position:absolute; left:0; right:0; top:100%; background:var(--panel2); border:1px solid var(--line2); border-radius:14px; margin-top:6px; z-index:5; max-height:340px; overflow:auto; box-shadow:0 14px 40px #000a; }
   #sugg div { padding:10px 16px; cursor:pointer; }
+  #sugg div small { color:var(--muted); }
   #sugg div:hover, #sugg div.sel { background:#3a2a6a; }
   #status { text-align:center; min-height:22px; color:var(--muted); margin-bottom:8px; }
   .scroll { overflow-x:auto; }
   .grid { display:grid; grid-template-columns:minmax(150px,1.6fr) repeat(var(--n),minmax(78px,1fr)); gap:6px; min-width:calc(150px + var(--n) * 84px); margin-bottom:6px; }
   .head { color:var(--muted); font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; text-align:center; }
-  .cell { border-radius:12px; padding:8px 4px; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:58px; background:var(--panel); border:1px solid var(--line); font-weight:800; font-size:13px; word-break:break-word; }
+  .cell { border-radius:12px; padding:8px 4px; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:58px; background:var(--panel); border:1px solid var(--line); font-weight:800; font-size:13px; overflow-wrap:anywhere; }
   .cell.anim { animation:pop .35s both; }
   .cell small { font-weight:500; opacity:.85; }
   .good { background:var(--good); border-color:transparent; } .part { background:var(--part); color:#1b1230; border-color:transparent; } .bad { background:var(--bad); border-color:transparent; }
   .name { align-items:flex-start; text-align:left; padding-left:12px; }
   @keyframes pop { from { transform:scale(.6); opacity:0; } to { transform:none; opacity:1; } }
   .end { background:linear-gradient(var(--panel),var(--panel)) padding-box, linear-gradient(135deg,#c4b5fd,#6d3df0) border-box; border:1.5px solid transparent; border-radius:20px; padding:18px; text-align:center; margin:16px auto; max-width:460px; box-shadow:0 14px 50px #6d3df033; }
-  .end h2 { margin:0 0 4px; }
-  .end img { width:260px; max-width:100%; border-radius:14px; margin:8px 0; box-shadow:0 8px 30px #0009; }
-  .end .row { display:flex; gap:8px; justify-content:center; margin-top:10px; flex-wrap:wrap; }
-  .end pre { background:#0d0719; border:1px solid var(--line); padding:10px 14px; border-radius:12px; display:inline-block; text-align:left; margin:8px 0 0; }
+  .end .verdict { font-size:19px; font-weight:800; }
+  .end img { width:240px; max-width:70%; border-radius:14px; margin:12px 0 8px; box-shadow:0 8px 30px #0009; }
+  .end .title { font-size:20px; font-weight:800; }
+  .end .meta, .end .next { color:var(--muted); font-size:13px; }
+  .end .meta a { color:var(--accent2); }
+  .end .btns { display:flex; gap:8px; justify-content:center; margin:12px 0 8px; flex-wrap:wrap; }
+  footer { flex-shrink:0; text-align:center; color:var(--muted); font-size:12px; line-height:1.6; padding:18px 16px calc(18px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); }
+  footer a { white-space:nowrap; }
+  footer a { color:var(--accent2); }
+  [hidden] { display:none !important; }
   @media (max-width:720px) {
-    main { padding:14px 12px 32px; }
+    main { padding:14px 12px 20px; }
     h1 { font-size:34px; } h1 .star { font-size:32px; }
+    .games { gap:8px; }
+    .tile { padding:12px 4px 10px; }
+    .tile .ds { display:none; }
+    .tile .nm { font-size:16px; }
     .stats { gap:6px; }
     .stat { min-width:0; flex:1 1 30%; padding:6px 8px; }
     .bar { gap:6px; }
@@ -89,82 +119,149 @@
     .grid .cell.name { grid-column:1/-1; min-height:0; padding:4px 6px; font-size:15px; background:none; border:0; }
     .cell { min-height:56px; }
     .cell[data-label]::before { content:attr(data-label); display:block; font-size:10px; font-weight:500; text-transform:uppercase; opacity:.8; margin-bottom:2px; }
-    .end img { width:100%; max-width:300px; }
   }
-  .legend { color:var(--muted); font-size:13px; text-align:center; margin-top:22px; }
-  .legend a { color:var(--accent2); }
+  @media (prefers-reduced-motion:reduce) { .cell.anim { animation:none; } .art-frame img { transition:none; } }
 </style>
 </head>
 <body>
 <main>
   <header>
     <h1><span class="star" aria-hidden="true">⭐</span><span class="word">Magicdle</span></h1>
-    <div class="sub">Guess the mystery Magic: The Gathering card. Standard-legal cards, one new daily card. Clues compare each card's first paper printing.</div>
+    <p class="sub" id="sub">Guess the mystery Magic: The Gathering card.</p>
   </header>
-  <div class="modes">
-    <button id="g-clues">Clues</button>
-    <button id="g-art">Art</button>
-  </div>
-  <div class="modes" id="schedSwitch">
-    <button id="s-daily">Daily</button>
-    <button id="s-practice">Practice</button>
-  </div>
-  <div class="note" id="modeNote"></div>
+
+  <nav class="games" id="games" aria-label="Choose a game"></nav>
+  <div class="seg" id="formats" role="group" aria-label="Game format"></div>
+  <p class="note" id="note"></p>
+
+  <div id="end"></div>
+
+  <details class="rules" id="rules" open>
+    <summary id="rules-title"></summary>
+    <div id="rules-body"></div>
+  </details>
+
   <div class="stats" id="stats"></div>
+  <div class="art-frame" id="art" hidden></div>
+  <div class="chips" id="chips" hidden></div>
+
   <div class="bar">
     <div class="search">
-      <input id="q" placeholder="Type a card name…" autocomplete="off" autofocus>
-      <div id="sugg" hidden></div>
+      <input id="q" type="text" placeholder="Type a card name…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Card name" disabled>
+      <div id="sugg" hidden role="listbox"></div>
     </div>
-    <button id="giveup" class="ghost">Give up</button>
+    <button class="ghost" id="giveup" hidden>Give up</button>
   </div>
-  <div id="status">Loading…</div>
-  <div id="end"></div>
-  <div id="art" hidden></div>
-  <div class="scroll"><div id="board"></div></div>
-  <div class="legend">
-    Green = match · Yellow = partial overlap · Red = no match · ▲ answer is higher/later · ▼ answer is lower/earlier<br>Expansion: yellow = same year, different set. Price: green within 10%, yellow within 50% (cheapest non-foil printing, Cardmarket).<br>
-    Power/toughness columns appear once you guess a creature and the answer is one too.<br>
-    Card data and images from <a href="https://scryfall.com" style="color:inherit">Scryfall</a>. Not affiliated with Wizards of the Coast.
-  </div>
+  <div id="status" role="status" aria-live="polite">Loading cards…</div>
+
+  <div class="scroll"><div id="grid"></div></div>
+
 </main>
+<footer>
+    Magicdle is unofficial and not affiliated with Wizards of the Coast.<br>
+    Card data and images: <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>.
+    <a href="https://github.com/axrk/magicdle" target="_blank" rel="noopener">Source code</a>
+  </footer>
 
 <script>
+'use strict';
 const API = 'https://api.scryfall.com';
+const SITE = 'https://axrk.github.io/magicdle/';
+const START = '2026-12-24';                 // day no. 1
+const ART_LEVELS = 20, ART_POOL = 300;
 const RARITY = ['common','uncommon','rare','mythic'];
 const MAIN_TYPES = ['Artifact','Battle','Creature','Enchantment','Instant','Land','Planeswalker','Sorcery','Kindred','Tribal'];
 const COLOR_NAME = {W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'};
 const BASE_COLS = ['Colors','Mana value','Type','Rarity','Expansion','Price','Keywords'];
+const MODES = { classic:'Classic', artwork:'Artwork' };
+const GAMES = {
+  classic: { icon:'🧩', desc:'Compare your guesses' },
+  artwork: { icon:'🖼️', desc:'A picture that clears up' }
+};
+const RULES = {
+  classic: () => `<p><b>Goal:</b> find the mystery card. Each guess is compared with it, column by column. Guesses are unlimited.</p>
+    <div class="legend"><span class="good">🟩 match</span><span class="part">🟨 close or partial</span><span class="bad">🟥 different</span></div>
+    <ul>
+      <li><b>Colors, type, keywords:</b> compared by shared elements (green if identical, yellow if some are shared).</li>
+      <li><b>Mana value, rarity:</b> ▲ means the mystery card is higher, ▼ lower.</li>
+      <li><b>Expansion:</b> green for the same set, yellow for the same year. ▲ means the mystery card is from a later set. Uses each card's first paper printing.</li>
+      <li><b>Price:</b> cheapest non-foil Cardmarket price. Green within 10%, yellow within 50%.</li>
+      <li><b>Power / toughness</b> appear once you guess a creature and the mystery card is one too.</li>
+    </ul>`,
+  artwork: () => `<p><b>Goal:</b> recognise the card from its artwork alone (no name, no text), shown fully blurred at first. Each wrong guess clears it by one of ${ART_LEVELS} levels. It is fully clear after ${ART_LEVELS - 1} wrong guesses, but guesses stay unlimited.</p>
+    <p>The card is only revealed when you find it, or if you give up. Artwork cards come from the ${ART_POOL} most popular cards in the list.</p>`
+};
 
-const $ = id => document.getElementById(id);
-// Four modes: 'daily' (clues, daily), 'art' (art, daily), 'practice' (clues, random), 'artpractice' (art, random).
-const isArt = (m = mode) => m === 'art' || m === 'artpractice';
-const isPractice = (m = mode) => m === 'practice' || m === 'artpractice';
-const modeFor = (art, practice) => art ? (practice ? 'artpractice' : 'art') : (practice ? 'practice' : 'daily');
-let mode = 'daily', answer = null, guesses = [], over = false, won = false, animateLatest = false, busy = false;
-
+const $ = s => document.querySelector(s);
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
-  del(k) { try { localStorage.removeItem(k); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} }
 };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const pad = n => String(n).padStart(2, '0');
+
+/* ---------- dates (the day changes at midnight, Paris time) ---------- */
+const todayKey = () => new Intl.DateTimeFormat('sv-SE', { timeZone:'Europe/Paris' }).format(new Date());
+const dayOffset = (k, n) => new Date(Date.parse(k) + n * 864e5).toISOString().slice(0, 10);
+const dayNumber = k => Math.round((Date.parse(k) - Date.parse(START)) / 864e5) + 1;
+function untilNext() {
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone:'Europe/Paris', hour:'numeric', minute:'numeric', second:'numeric', hourCycle:'h23' }).formatToParts(new Date());
+  const g = t => +p.find(x => x.type === t).value;
+  const s = 86400 - (g('hour') * 3600 + g('minute') * 60 + g('second'));
+  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`;
+}
+
+/* ---------- deterministic draw ---------- */
+function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// The list is sorted most popular first: index i is drawn with weight ~ 1/sqrt(i), via i = N * u^2.
+const weightedIndex = (u, n) => Math.min(n - 1, Math.floor(n * u * u));
+
+/* ---------- card list ---------- */
+let pool = [], poolNorm = [];
+async function loadPool() {
+  const r = await fetch('pool.json');
+  if (!r.ok) throw new Error('pool');
+  const data = await r.json();
+  pool = data.names;
+  poolNorm = pool.map(norm);
+  $('#sub').textContent = `Guess the mystery Magic: The Gathering card among ${pool.length} Standard cards worth at least €${data.min_eur ?? 0}.`;
+}
+// Days listed here get a replacement Artwork card (bump the number to draw another one). Saved rounds for the old card are ignored.
+const ART_REROLLS = { '2026-12-24': 1 };
+function dailyName(game, day) {
+  if (game === 'artwork') {
+    const r = ART_REROLLS[day] ? ':r' + ART_REROLLS[day] : '';
+    return pool[Math.floor(Math.min(ART_POOL, pool.length) * mulberry32(hash('mtgdle-art:' + day + r))())];
+  }
+  return pool[weightedIndex(mulberry32(hash('mtgdle:' + day))(), pool.length)];
+}
+function randomName(game, exclude) {
+  for (let i = 0; i < 5; i++) {
+    const name = game === 'artwork' ? pool[Math.floor(Math.min(ART_POOL, pool.length) * Math.random())] : pool[weightedIndex(Math.random(), pool.length)];
+    if (name !== exclude) return name;
+  }
+  return pool[0];
+}
+
+/* ---------- card data ---------- */
 async function api(path) {
   const res = await fetch(API + path);
   if (!res.ok) throw new Error(res.status);
   return res.json();
 }
-
-/* ---------- card data ---------- */
 function normalise(c) {
   const face = c.card_faces ? c.card_faces[0] : c;
   const typeLine = c.type_line || face.type_line || '';
   const front = typeLine.split('//')[0].split('—')[0];
-  const types = MAIN_TYPES.filter(t => front.includes(t));
+  const uris = c.image_uris || face.image_uris || {};
   return {
     name: c.name,
     colors: c.colors || face.colors || [],
     mv: c.cmc,
-    types,
+    types: MAIN_TYPES.filter(t => front.includes(t)),
     rarity: c.rarity,
     year: +c.released_at.slice(0, 4),
     date: c.released_at,
@@ -173,55 +270,20 @@ function normalise(c) {
     keywords: c.keywords || [],
     power: c.power ?? face.power ?? null,
     toughness: c.toughness ?? face.toughness ?? null,
-    img: (c.image_uris || face.image_uris || {}).normal || '',
-    art: (c.image_uris || face.image_uris || {}).art_crop || (c.image_uris || face.image_uris || {}).normal || '',
+    img: uris.normal || '',
+    art: uris.art_crop || uris.normal || '',
+    uri: c.scryfall_uri || ''
   };
 }
-// Earliest paper printing, so year/rarity are stable.
+// Earliest paper printing, so expansion and rarity are stable.
 async function firstPrint(name) {
-  const q = encodeURIComponent(`!"${name}" game:paper`);
-  const r = await api(`/cards/search?q=${q}&unique=prints&order=released&dir=asc`);
+  const r = await api(`/cards/search?q=${encodeURIComponent(`!"${name}" game:paper`)}&unique=prints&order=released&dir=asc`);
   const card = normalise(r.data[0]);
-  // Price = cheapest non-foil Cardmarket price (EUR) across the printings we fetched; null if none.
+  // Price = cheapest non-foil Cardmarket price (EUR) across the printings fetched; null if none.
   const eur = r.data.map(c => parseFloat(c.prices && c.prices.eur)).filter(n => n > 0);
   card.price = eur.length ? Math.min(...eur) : null;
   return card;
 }
-
-/* ---------- card list + picking ---------- */
-// pool.json is built by scripts/build-pool.py: Standard-legal cards, most popular (EDHREC rank) first.
-// Shipping it with the site keeps the daily card identical for every player.
-let pool = [];
-async function loadPool() {
-  const r = await fetch('pool.json');
-  if (!r.ok) throw new Error('pool');
-  const data = await r.json();
-  pool = data.names;
-  document.querySelector('.sub').textContent = `Guess the mystery Magic: The Gathering card. Standard-legal cards worth at least €${data.min_eur ?? 0}. Clues compare each card's first paper printing.`;
-}
-// Index i is drawn with weight ~ 1/sqrt(i), via inverse CDF: i = N * u^2 (popular cards come up more often).
-const weightedIndex = u => Math.min(pool.length - 1, Math.floor(pool.length * u * u));
-function pickRandomName(exclude) {
-  for (let i = 0; i < 5; i++) {
-    const name = pool[weightedIndex(Math.random())];
-    if (name !== exclude) return name;
-  }
-  return pool[0];
-}
-function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
-function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-const todayKey = () => new Date().toISOString().slice(0, 10);        // new card at 00:00 UTC
-const dayOffset = (k, n) => new Date(Date.parse(k) + n * 864e5).toISOString().slice(0, 10);
-function pickArtPracticeName(exclude) {   // random card from the same top-300 list the daily Art card uses
-  const n = Math.min(ART_POOL, pool.length);
-  for (let i = 0; i < 5; i++) { const name = pool[Math.floor(n * Math.random())]; if (name !== exclude) return name; }
-  return pool[0];
-}
-const dailyName = day => pool[weightedIndex(mulberry32(hash('mtgdle:' + day))())];
-const ART_POOL = 300;   // Art mode answers come from the 300 most popular cards, drawn uniformly
-// Days listed here get a replacement Art card (bump the number to draw another one). Saved rounds for the old card are ignored.
-const ART_REROLLS = { '2026-12-24': 1 };
-const artName = day => pool[Math.floor(Math.min(ART_POOL, pool.length) * mulberry32(hash('mtgdle-art:' + day + (ART_REROLLS[day] ? ':r' + ART_REROLLS[day] : '')))())];
 
 /* ---------- comparison ---------- */
 function setCmp(a, b) {
@@ -237,9 +299,7 @@ function numCmp(g, a) {
   if (gn === an) return ['good', ''];
   return ['bad', an > gn ? '▲' : '▼'];
 }
-const showPT = () => answer && answer.types.includes('Creature') &&
-  guesses.some(g => g.types.includes('Creature'));
-
+const showPT = () => target && target.types.includes('Creature') && guesses.some(g => g.types && g.types.includes('Creature'));
 // Expansion: green = same set; otherwise arrow by release date (yellow if same year).
 function setDateCmp(g, a) {
   if (g.setCode === a.setCode) return ['good', ''];
@@ -267,8 +327,7 @@ function compare(g, a, withPT) {
     { text: g.rarity, cls: g.rarity === a.rarity ? 'good' : 'bad', arrow: rarityArrow },
     { text: g.set, sub: String(g.year), cls: eC, arrow: eA },
     { text: g.price === null ? '—' : '€' + g.price.toFixed(2), cls: prC, arrow: prA },
-    { text: g.keywords.join(', ') || '—',
-      cls: (!g.keywords.length && !a.keywords.length) ? 'good' : setCmp(g.keywords, a.keywords) },
+    { text: g.keywords.join(', ') || '—', cls: (!g.keywords.length && !a.keywords.length) ? 'good' : setCmp(g.keywords, a.keywords) },
   ];
   if (withPT) {
     const [pC, pA] = numCmp(g.power, a.power);
@@ -277,16 +336,14 @@ function compare(g, a, withPT) {
   }
   return cells;
 }
-
-/* ---------- rendering ---------- */
-function rowEl(g, animate, withPT) {
+function rowEl(g, animate, withPT, ncols) {
   const labels = [...BASE_COLS, ...(withPT ? ['Power', 'Toughness'] : [])];
   const row = document.createElement('div');
-  row.className = 'grid';
+  row.className = 'grid'; row.style.setProperty('--n', ncols);
   const n = document.createElement('div');
   n.className = 'cell name'; n.textContent = g.name;
   row.appendChild(n);
-  compare(g, answer, withPT).forEach((c, i) => {
+  compare(g, target, withPT).forEach((c, i) => {
     const d = document.createElement('div');
     d.className = `cell ${c.cls}` + (animate ? ' anim' : '');
     d.dataset.label = labels[i];
@@ -297,222 +354,263 @@ function rowEl(g, animate, withPT) {
   });
   return row;
 }
-const statsKey = () => isArt() ? 'mtgdle-art-stats' : 'mtgdle-daily-stats';   // practice modes show (but never change) their game's daily stats
-const getStats = () => store.get(statsKey(), { wins: 0, losses: 0, guesses: 0, streak: 0, best: 0, lastWin: null });
+
+/* ---------- state ---------- */
+let game = store.get('mtgdle:game', 'classic');
+let practice = store.get('mtgdle:practice', false) === true;
+if (!MODES[game]) game = 'classic';
+let target = null, guesses = [], done = false, won = false, roundDay = '', busy = false, animateNext = false;
+let items = [], sel = -1, timer = null;
+
+// Daily rounds keep the storage keys of earlier versions, so existing progress and stats carry over.
+const roundKey = g => g === 'artwork' ? 'mtgdle-art' : 'mtgdle-daily';
+const statsKey = g => g === 'artwork' ? 'mtgdle-art-stats' : 'mtgdle-daily-stats';
+const practiceKey = g => 'mtgdle:practice-round:' + g;
+const emptyStats = () => ({ wins:0, losses:0, guesses:0, streak:0, best:0, lastWin:null });
+
+/* ---------- stats ---------- */
 function renderStats() {
-  const s = getStats();
+  const box = $('#stats');
+  box.hidden = practice;
+  if (practice) return;
+  const s = store.get(statsKey(game), emptyStats());
   const streak = s.lastWin && s.lastWin >= dayOffset(todayKey(), -1) ? s.streak : 0;   // a missed day breaks the streak
-  const avg = s.wins ? (s.guesses / s.wins).toFixed(1) : '–';
-  $('stats').innerHTML = [['Wins', s.wins], ['Avg guesses', avg], ['Streak', streak], ['Best streak', s.best], ['Given up', s.losses]]
+  box.innerHTML = [['Wins', s.wins], ['Avg guesses', s.wins ? (s.guesses / s.wins).toFixed(1) : '–'], ['Streak', streak], ['Best streak', s.best], ['Given up', s.losses]]
     .map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
 }
-// Art mode: blur only. 20 levels from 100% blur down to 0%, one step per wrong guess. Guesses are unlimited:
-// once the picture is fully clear you keep guessing, and the card is only revealed when you find it (or give up).
-const ART_LEVELS = 20;
+
+/* ---------- game and format picker ---------- */
+function tileStatus(k) {
+  if (!pool.length) return ['', ''];
+  let saved = store.get(practice ? practiceKey(k) : roundKey(k), null);
+  if (saved && !practice && (saved.day !== todayKey() || saved.answer !== dailyName(k, saved.day))) saved = null;   // old round or replaced card
+  const n = saved ? saved.guesses.length : 0;
+  if (!saved || (!n && !saved.done)) return [practice ? 'New round' : 'To play', ''];
+  if (saved.done) return saved.won ? [practice ? '✓ Found' : `✓ ${n} guess${n > 1 ? 'es' : ''}`, 'good'] : ['✗ Missed', 'bad'];
+  return [`In progress · ${n}`, 'part'];
+}
+function renderPicker() {
+  $('#games').innerHTML = Object.entries(MODES).map(([k, name]) => {
+    const [txt, cls] = tileStatus(k);
+    return `<button class="tile${k === game ? ' active' : ''}" data-game="${k}" aria-pressed="${k === game}">
+      <span class="ic">${GAMES[k].icon}</span><span class="nm">${name}</span><span class="ds">${GAMES[k].desc}</span><span class="st ${cls}">${txt}</span></button>`;
+  }).join('');
+  $('#formats').innerHTML = [[false, '📅 Daily'], [true, '🔁 Practice']]
+    .map(([p, v]) => `<button class="${p === practice ? 'active' : ''}" data-practice="${p}" aria-pressed="${p === practice}">${v}</button>`).join('');
+  $('#note').textContent = practice ? 'Unlimited rounds, no stats. Each game keeps its round in progress.'
+    : `Card no. ${dayNumber(roundDay || todayKey())} · the next one arrives at midnight (Paris time)`;
+  $('#rules-title').textContent = `Rules · ${MODES[game]}`;
+  $('#rules-body').innerHTML = RULES[game]();
+}
+
+/* ---------- rendering ---------- */
+const wrongCount = () => guesses.filter(g => g.name !== target.name).length;
 const artBlurPct = wrong => Math.round(100 * (ART_LEVELS - 1 - Math.min(wrong, ART_LEVELS - 1)) / (ART_LEVELS - 1));
 const artBlurPx = pct => 30 * Math.pow(pct / 100, 1.6);   // steeper at the blurry end so each step is noticeable
-function renderArt() {
-  const box = $('art');
-  let img = box.querySelector('img');
-  if (!img || img.dataset.src !== answer.art) {
-    box.innerHTML = '<div class="art-frame"><img alt="Mystery card art"></div><div class="chips" id="chips"></div>';
-    img = box.querySelector('img');
-    img.dataset.src = answer.art;
-    img.src = answer.art;
-  }
-  const wrong = guesses.filter(g => g.name !== answer.name).length;
-  const pct = over ? 0 : artBlurPct(wrong);
-  img.style.filter = pct ? `blur(${artBlurPx(pct).toFixed(2)}px)` : 'none';
-  img.style.transform = pct ? 'scale(1.1)' : 'scale(1)';   // slight overscan hides the soft edges while blurred
-  const chips = $('chips');
-  chips.innerHTML = '';
-  guesses.forEach(g => { const c = document.createElement('span'); c.className = 'chip' + (g.name === answer.name ? ' good' : ''); c.textContent = g.name; chips.appendChild(c); });
-  $('status').textContent = over ? '' : `Blur ${pct}%${pct ? '' : ' — fully clear, keep guessing'} · ${wrong} wrong guess${wrong === 1 ? '' : 'es'}`;
-}
 function render() {
-  const artMode = isArt() && answer;
-  $('art').hidden = !artMode;
-  $('board').parentElement.hidden = !!artMode;
-  if (artMode) {
-    renderArt();
-    $('q').disabled = over || busy;
-    $('giveup').hidden = over;
-    renderEnd();
-    return;
+  renderPicker();
+  renderStats();
+  const art = $('#art'), grid = $('#grid'), chips = $('#chips');
+  const ready = !!target;
+  art.hidden = !(ready && game === 'artwork');
+  chips.hidden = !(ready && game === 'artwork');
+  grid.hidden = !(ready && game === 'classic');
+  $('#q').disabled = !ready || done || busy;
+  $('#giveup').hidden = !ready || done || (practice && !guesses.length);
+  if (!ready) { renderEnd(); return; }
+
+  if (game === 'artwork') {
+    let img = art.querySelector('img');
+    if (!img || img.dataset.src !== target.art) {
+      art.innerHTML = '<img alt="Artwork of the mystery card">';
+      img = art.querySelector('img');
+      img.dataset.src = target.art;
+      img.src = target.art;
+    }
+    const wrong = wrongCount();
+    const pct = done ? 0 : artBlurPct(wrong);
+    img.style.filter = pct ? `blur(${artBlurPx(pct).toFixed(2)}px)` : 'none';
+    img.style.transform = pct ? 'scale(1.1)' : 'scale(1)';   // slight overscan hides the soft edges while blurred
+    chips.innerHTML = guesses.filter(g => g.name !== target.name).map(g => `<span class="chip">${esc(g.name)}</span>`).join('');
+    setStatus(done ? '' : `Blur ${pct}%${pct ? '' : ' — fully clear, keep guessing'} · ${wrong} wrong guess${wrong === 1 ? '' : 'es'}`);
+  } else {
+    const withPT = showPT();
+    const cols = [...BASE_COLS, ...(withPT ? ['Power', 'Toughness'] : [])];
+    grid.innerHTML = '';
+    if (guesses.length) {
+      const head = document.createElement('div');
+      head.className = 'grid head-row'; head.style.setProperty('--n', cols.length);
+      ['Card', ...cols].forEach(c => { const d = document.createElement('div'); d.className = 'head'; d.textContent = c; head.appendChild(d); });
+      grid.appendChild(head);
+    }
+    [...guesses].reverse().forEach((g, i) => grid.appendChild(rowEl(g, animateNext && i === 0, withPT, cols.length)));
+    animateNext = false;
+    setStatus(done ? '' : `Guess no. ${guesses.length + 1}`);
   }
-  const withPT = showPT();
-  const cols = [...BASE_COLS, ...(withPT ? ['Power', 'Toughness'] : [])];
-  const board = $('board');
-  board.innerHTML = '';
-  const head = document.createElement('div');
-  head.className = 'grid head-row'; head.style.setProperty('--n', cols.length);
-  ['Card', ...cols].forEach(c => { const d = document.createElement('div'); d.className = 'head'; d.textContent = c; head.appendChild(d); });
-  board.appendChild(head);
-  [...guesses].reverse().forEach((g, i) => {
-    const row = rowEl(g, animateLatest && i === 0, withPT);
-    row.style.setProperty('--n', cols.length);
-    board.appendChild(row);
-  });
-  animateLatest = false;
-  $('status').textContent = over ? '' : (guesses.length ? `${guesses.length} guess${guesses.length === 1 ? '' : 'es'} so far` : 'Make your first guess');
-  $('q').disabled = over || busy;
-  $('giveup').hidden = over;
   renderEnd();
 }
-function shareText() {
-  const sq = { good: '🟩', part: '🟨', bad: '🟥' };
-  const head = `Magicdle${isArt() ? ' Art' : ''} ${todayKey()} — ${won ? guesses.length : 'X'} guesses`;
-  if (isArt()) {
-    const wrong = guesses.filter(g => g.name !== answer.name).length;
-    return `${head}\n${sq.bad.repeat(Math.min(wrong, 15))}${wrong > 15 ? '…' : ''}${won ? sq.good : ''}`;
-  }
-  const lines = guesses.map(g => compare(g, answer, false).map(c => sq[c.cls]).join(''));
-  return `${head}\n${lines.join('\n')}`;
-}
-function untilNextDaily() {
-  const ms = Date.parse(dayOffset(todayKey(), 1)) - Date.now();
-  return `${Math.floor(ms / 36e5)}h ${Math.floor(ms % 36e5 / 6e4)}m`;
-}
+const setStatus = t => { $('#status').textContent = t; };
+
 function renderEnd() {
-  const el = $('end');
-  if (!over) { el.innerHTML = ''; return; }
-  const daily = !isPractice();
-  el.innerHTML = `<div class="end">
-    <h2>${won ? `Solved in ${guesses.length}!` : 'It was…'}</h2>
-    <div id="endName"></div>
-    ${answer.img ? `<img src="${answer.img}" alt="">` : ''}
-    ${daily ? '<div><pre id="share"></pre></div>' : ''}
-    <div class="row">
-      ${daily ? '<button id="copy">Copy result</button><button id="toPractice" class="ghost">Play practice</button>'
-              : '<button id="next">Next card</button>'}
-    </div>
-    ${daily ? `<div class="note" style="margin-top:10px">Next daily card in ${untilNextDaily()}</div>` : ''}
+  const end = $('#end');
+  clearInterval(timer);
+  if (!done || !target) { end.innerHTML = ''; return; }
+  const n = guesses.length;
+  end.innerHTML = `<div class="end">
+    <div class="verdict">${won ? `Well done! Found in ${n} guess${n > 1 ? 'es' : ''}.` : 'Missed… The mystery card was:'}</div>
+    ${target.img ? `<div><img alt="${esc(target.name)}" src="${esc(target.img)}"></div>` : ''}
+    <div class="title">${esc(target.name)}</div>
+    <div class="meta">${esc(target.set)} · ${target.year}${target.price !== null ? ` · €${target.price.toFixed(2)}` : ''}${target.uri ? ` · <a href="${esc(target.uri)}" target="_blank" rel="noopener">Scryfall page</a>` : ''}</div>
+    <div class="btns">${practice ? '<button id="again">New round</button>' : '<button id="share">Copy result</button><button id="toPractice" class="ghost">Play practice</button>'}</div>
+    ${practice ? '' : '<div class="next">Next card in <b id="cd"></b></div>'}
   </div>`;
-  $('endName').textContent = answer.name;
-  el.querySelector('img')?.setAttribute('alt', answer.name);
-  if (daily) {
-    $('share').textContent = shareText();
-    $('copy').onclick = () => navigator.clipboard.writeText(shareText()).then(() => $('copy').textContent = 'Copied!');
-    $('toPractice').onclick = () => startRound(modeFor(isArt(), true));
-  } else {
-    $('next').onclick = () => startRound(mode);   // another random card, same practice mode
+  if (practice) $('#again').onclick = () => startRound(true);
+  else {
+    $('#share').onclick = share;
+    $('#toPractice').onclick = () => { practice = true; store.set('mtgdle:practice', true); startRound(); };
+    const tick = () => { const cd = $('#cd'); if (cd) cd.textContent = untilNext(); if (todayKey() !== roundDay) startRound(); };
+    tick();
+    timer = setInterval(tick, 1000);
   }
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  end.scrollIntoView({ behavior:'smooth', block:'nearest' });
 }
 
-/* ---------- game flow ---------- */
-const stateKey = () => isArt() ? 'mtgdle-art' : 'mtgdle-daily';
-function saveRound(done = false) {
-  if (isPractice()) return;           // practice rounds are not saved
-  store.set(stateKey(), { day: todayKey(), answer: answer.name, guesses: guesses.map(g => g.name), done, won });
+function shareText() {
+  const sq = { good:'🟩', part:'🟨', bad:'🟥' };
+  const head = `Magicdle ${MODES[game]} no. ${dayNumber(roundDay)} · ${won ? `${guesses.length} guess${guesses.length > 1 ? 'es' : ''}` : 'missed'}`;
+  let body;
+  if (game === 'classic') body = guesses.map(g => compare(g, target, false).map(c => sq[c.cls]).join('')).join('\n');
+  else { const wrong = wrongCount(); body = sq.bad.repeat(Math.min(wrong, 15)) + (wrong > 15 ? '…' : '') + (won ? sq.good : ''); }
+  return `${head}\n${body}\n${SITE}`;
 }
-function finish(didWin) {
-  over = true; won = didWin;
-  if (isPractice()) return;           // only the daily cards count towards stats
-  const s = getStats(), day = todayKey();
-  if (didWin) {
-    s.wins++; s.guesses += guesses.length;
-    if (s.lastWin !== day) s.streak = s.lastWin === dayOffset(day, -1) ? s.streak + 1 : 1;   // a replay of the same day keeps the streak as is
-    s.lastWin = day; s.best = Math.max(s.best, s.streak);
-  } else { s.losses++; s.streak = 0; }
-  store.set(statsKey(), s);
-  saveRound(true);
-  renderStats();
+async function share() {
+  const btn = $('#share'), text = shareText();
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied!'; }
+  catch { prompt('Copy your result:', text); }
+  setTimeout(() => { if (btn.isConnected) btn.textContent = 'Copy result'; }, 1800);
 }
 
-async function startRound(m) {
-  if (busy) return;
-  const prev = answer && answer.name;
-  mode = m; over = false; won = false; guesses = []; busy = true; animateLatest = false; answer = null;   // no stale answer on screen while loading
-  $('g-clues').classList.toggle('active', !isArt(m));
-  $('g-art').classList.toggle('active', isArt(m));
-  $('s-daily').classList.toggle('active', !isPractice(m));
-  $('s-practice').classList.toggle('active', isPractice(m));
-  $('modeNote').textContent = {
-    daily: `Daily card for ${todayKey()} (UTC). Same card for everyone.`,
-    art: `Daily art for ${todayKey()} (UTC). The picture starts fully blurred and clears with each wrong guess. Unlimited guesses.`,
-    practice: "Practice: random cards, doesn't count towards stats.",
-    artpractice: "Art practice: random artwork, doesn't count towards stats.",
-  }[m];
-  renderStats();
-  $('end').innerHTML = ''; $('status').textContent = 'Loading…'; render();
+/* ---------- rounds ---------- */
+function save() {
+  const data = { answer: target.name, guesses: guesses.map(g => g.name), done, won };
+  if (practice) store.set(practiceKey(game), data);
+  else store.set(roundKey(game), { day: roundDay, ...data });
+}
+async function loadGuesses(names) {
+  const out = [];
+  for (const name of names) out.push(game === 'artwork' ? { name } : await firstPrint(name));
+  return out;
+}
+async function startRound(fresh = false) {
+  busy = true; target = null; guesses = []; done = false; won = false; animateNext = false;
+  roundDay = todayKey();
+  closeSugg(); render(); setStatus('Loading…');
   try {
     if (!pool.length) await loadPool();
-    if (!isPractice(m)) {
-      const day = todayKey();
-      answer = await firstPrint(isArt(m) ? artName(day) : dailyName(day));
-      const saved = store.get(stateKey());
-      if (saved && saved.day === day && saved.answer === answer.name) {   // ignore rounds saved for a different card (list changed)
-        for (const n of saved.guesses) guesses.push(isArt(m) ? { name: n } : await firstPrint(n));
-        over = !!saved.done; won = !!saved.won;
+    if (practice) {
+      const saved = fresh ? null : store.get(practiceKey(game), null);
+      if (saved && pool.includes(saved.answer)) {
+        target = await firstPrint(saved.answer);
+        guesses = await loadGuesses(saved.guesses); done = !!saved.done; won = !!saved.won;
+      } else {
+        target = await firstPrint(randomName(game, saved && saved.answer));
+        save();
       }
     } else {
-      answer = await firstPrint(m === 'artpractice' ? pickArtPracticeName(prev) : pickRandomName(prev));
+      target = await firstPrint(dailyName(game, roundDay));
+      const saved = store.get(roundKey(game), null);
+      if (saved && saved.day === roundDay && saved.answer === target.name) {   // ignore rounds saved for a different card
+        guesses = await loadGuesses(saved.guesses); done = !!saved.done; won = !!saved.won;
+      }
     }
   } catch {
-    busy = false;
-    $('status').textContent = 'Could not load the cards. Check your connection and reload.';
+    busy = false; target = null; render();
+    setStatus('Could not load the cards. Check your connection and reload.');
     return;
   }
-  busy = false; render(); if (!over) $('q').focus();
+  busy = false; render();
+  if (!done) $('#q').focus();
 }
-
+function finish(didWin) {
+  done = true; won = didWin;
+  if (!practice) {
+    const s = store.get(statsKey(game), emptyStats());
+    if (didWin) {
+      s.wins++; s.guesses += guesses.length;
+      if (s.lastWin !== roundDay) s.streak = s.lastWin === dayOffset(roundDay, -1) ? s.streak + 1 : 1;   // a replay of the same day keeps the streak
+      s.lastWin = roundDay; s.best = Math.max(s.best, s.streak);
+    } else { s.losses++; s.streak = 0; }
+    store.set(statsKey(game), s);
+  }
+  save(); render();
+}
 async function guess(name) {
-  if (over || busy || guesses.some(g => g.name === name)) return;
-  if (isArt()) {                       // art modes compare names only, no lookup needed
+  if (done || busy || !target) return;
+  if (guesses.some(g => g.name === name)) { setStatus('Already guessed.'); return; }
+  if (game === 'artwork') {                       // artwork compares names only, no lookup needed
     guesses.push({ name });
-    if (name === answer.name) finish(true); else saveRound();
-    render(); if (!over) $('q').focus();
-    return;
+  } else {
+    busy = true; setStatus('Checking…');
+    try { guesses.push(await firstPrint(name)); animateNext = true; }
+    catch { busy = false; setStatus('Card not found, try another.'); return; }
+    busy = false;
   }
-  busy = true; $('status').textContent = 'Checking…';
-  try {
-    const g = await firstPrint(name);
-    guesses.push(g); animateLatest = true;
-    if (g.name === answer.name) finish(true); else saveRound();
-  } catch { $('status').textContent = 'Card not found, try another.'; }
-  busy = false; render(); if (!over) $('q').focus();
+  if (name === target.name) finish(true); else { save(); render(); }
+  if (!done) $('#q').focus();
 }
-$('giveup').onclick = () => {
-  if (over || busy || !answer) return;
-  if (!confirm(!isPractice() ? "Give up on today's card? This resets your streak." : 'Reveal the card?')) return;
-  finish(false); render();
-};
-const go = (art, practice) => { const target = modeFor(art, practice); if (target !== mode) startRound(target); };
-$('g-clues').onclick = () => go(false, isPractice());
-$('g-art').onclick = () => go(true, isPractice());
-$('s-daily').onclick = () => go(isArt(), false);
-$('s-practice').onclick = () => go(isArt(), true);
 
-/* ---------- autocomplete ---------- */
-let items = [], sel = -1;
-const q = $('q'), sugg = $('sugg');
+/* ---------- search ---------- */
+function search(raw) {
+  const q = norm(raw);
+  if (q.length < 2) return [];
+  const toks = q.split(' '), out = [];
+  for (let i = 0; i < pool.length; i++) {
+    if (guesses.some(g => g.name === pool[i])) continue;
+    if (!toks.every(t => poolNorm[i].includes(t))) continue;
+    out.push([poolNorm[i].startsWith(q) ? 0 : (' ' + poolNorm[i]).includes(' ' + q) ? 1 : 2, i]);
+  }
+  return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 8).map(x => pool[x[1]]);
+}
+const sugg = $('#sugg'), q = $('#q');
 function closeSugg() { sugg.hidden = true; items = []; sel = -1; }
+function showSugg() {
+  items = search(q.value); sel = -1;
+  if (!items.length) { sugg.hidden = true; return; }
+  sugg.innerHTML = items.map((n, i) => `<div role="option" data-i="${i}">${esc(n)}</div>`).join('');
+  sugg.hidden = false;
+}
 function pick(name) { q.value = ''; closeSugg(); guess(name); }
-q.addEventListener('input', () => {
-  const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (q.value.trim().length < 2 || !pool.length) return closeSugg();
-  const hits = pool.filter(n => { const l = n.toLowerCase(); return words.every(w => l.includes(w)); });
-  const first = q.value.trim().toLowerCase();
-  // prefix matches first, then popularity order (pool is already ranked)
-  items = [...hits.filter(n => n.toLowerCase().startsWith(first)), ...hits.filter(n => !n.toLowerCase().startsWith(first))].slice(0, 10);
-  sel = -1;
-  sugg.innerHTML = '';
-  items.forEach(n => { const d = document.createElement('div'); d.textContent = n; d.onclick = () => pick(n); sugg.appendChild(d); });
-  sugg.hidden = !items.length;
-});
+function highlight() { [...sugg.children].forEach((el, i) => el.classList.toggle('sel', i === sel)); }
+q.addEventListener('input', showSugg);
 q.addEventListener('keydown', e => {
-  const kids = [...sugg.children];
-  if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, kids.length - 1); e.preventDefault(); }
-  else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); e.preventDefault(); }
-  else if (e.key === 'Enter') { if (items.length) pick(items[Math.max(sel, 0)]); return; }
-  else if (e.key === 'Escape') return closeSugg();
-  kids.forEach((k, i) => k.classList.toggle('sel', i === sel));
+  if (e.key === 'ArrowDown' && items.length) { sel = (sel + 1) % items.length; highlight(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp' && items.length) { sel = (sel - 1 + items.length) % items.length; highlight(); e.preventDefault(); }
+  else if (e.key === 'Enter' && items.length) { pick(items[sel < 0 ? 0 : sel]); e.preventDefault(); }
+  else if (e.key === 'Escape') closeSugg();
 });
+sugg.addEventListener('mousedown', e => { const el = e.target.closest('[data-i]'); if (el) { e.preventDefault(); pick(items[+el.dataset.i]); } });
 document.addEventListener('click', e => { if (!e.target.closest('.search')) closeSugg(); });
 
-renderStats();
-startRound('daily');
+$('#games').addEventListener('click', e => {
+  const b = e.target.closest('[data-game]');
+  if (!b || busy || b.dataset.game === game) return;
+  game = b.dataset.game; store.set('mtgdle:game', game); startRound();
+});
+$('#formats').addEventListener('click', e => {
+  const b = e.target.closest('[data-practice]');
+  if (!b || busy || (b.dataset.practice === 'true') === practice) return;
+  practice = b.dataset.practice === 'true'; store.set('mtgdle:practice', practice); startRound();
+});
+$('#rules').open = store.get('mtgdle:rules-open', true) !== false;
+$('#rules').addEventListener('toggle', () => store.set('mtgdle:rules-open', $('#rules').open));
+$('#giveup').addEventListener('click', () => {
+  if (done || busy || !target) return;
+  if (!practice && !confirm("Give up and reveal today's card? Your streak will be reset.")) return;
+  finish(false);
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && target && !practice && todayKey() !== roundDay) startRound(); });
+
+startRound();
 </script>
 </body>
 </html>
