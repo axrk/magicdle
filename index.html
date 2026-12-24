@@ -159,7 +159,9 @@ let pool = [];
 async function loadPool() {
   const r = await fetch('pool.json');
   if (!r.ok) throw new Error('pool');
-  pool = (await r.json()).names;
+  const data = await r.json();
+  pool = data.names;
+  document.querySelector('.sub').textContent = `Guess the mystery Magic: The Gathering card. Standard-legal cards worth at least €${data.min_eur ?? 0}. Clues compare each card's first paper printing.`;
 }
 // Index i is drawn with weight ~ 1/sqrt(i), via inverse CDF: i = N * u^2 (popular cards come up more often).
 const weightedIndex = u => Math.min(pool.length - 1, Math.floor(pool.length * u * u));
@@ -175,7 +177,8 @@ function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = 
 const todayKey = () => new Date().toISOString().slice(0, 10);        // new card at 00:00 UTC
 const dayOffset = (k, n) => new Date(Date.parse(k) + n * 864e5).toISOString().slice(0, 10);
 const dailyName = day => pool[weightedIndex(mulberry32(hash('mtgdle:' + day))())];
-const artName = day => pool[weightedIndex(mulberry32(hash('mtgdle-art:' + day))())];
+const ART_POOL = 300;   // Art mode answers come from the 300 most popular cards, drawn uniformly
+const artName = day => pool[Math.floor(Math.min(ART_POOL, pool.length) * mulberry32(hash('mtgdle-art:' + day))())];
 
 /* ---------- comparison ---------- */
 function setCmp(a, b) {
@@ -356,7 +359,7 @@ function renderEnd() {
 const stateKey = () => mode === 'art' ? 'mtgdle-art' : 'mtgdle-daily';
 function saveRound(done = false) {
   if (mode === 'practice') return;    // practice rounds are not saved
-  store.set(stateKey(), { day: todayKey(), guesses: guesses.map(g => g.name), done, won });
+  store.set(stateKey(), { day: todayKey(), answer: answer.name, guesses: guesses.map(g => g.name), done, won });
 }
 function finish(didWin) {
   over = true; won = didWin;
@@ -390,7 +393,7 @@ async function startRound(m) {
       const day = todayKey();
       answer = await firstPrint(m === 'art' ? artName(day) : dailyName(day));
       const saved = store.get(stateKey());
-      if (saved && saved.day === day) {
+      if (saved && saved.day === day && saved.answer === answer.name) {   // ignore rounds saved for a different card (list changed)
         for (const n of saved.guesses) guesses.push(m === 'art' ? { name: n } : await firstPrint(n));
         over = !!saved.done; won = !!saved.won;
         if (m === 'art' && !over && guesses.length >= ART_TRIES) finish(false);   // saved before the 3-try limit
