@@ -2,9 +2,10 @@
 
 A Wordle-style guessing game for Magic: The Gathering cards. Guess cards by name; each guess is compared to the mystery card until you find it.
 
-- **Daily card.** One mystery card per day, the same for everyone. It changes at 00:00 UTC. Progress is saved in the browser, and you can copy an emoji result grid.
+- **Two games, each daily or practice.** Pick **Clues** or **Art**, then **Daily** or **Practice**, for four modes in all.
+- **Daily card (Clues).** One mystery card per day, the same for everyone. It changes at 00:00 UTC. Progress is saved in the browser, and you can copy an emoji result grid.
 - **Art mode.** A separate daily card from the 300 most popular cards in the list, shown only as its artwork, blurred. There are 20 blur levels, from 100% down to 0%, and each wrong guess clears the picture one level. Once it is fully clear you can keep guessing without limit. The card is only revealed when you find it (or give up). There is no clue grid, and guesses are checked by name. It has its own saved progress, streak and stats.
-- **Practice mode.** Unlimited random rounds. They don't count towards stats.
+- **Practice modes.** Both Clues and Art have an unlimited Practice version with random cards. Practice rounds don't count towards stats.
 - **Standard, worth at least €1.** The card list (`pool.json`) is every paper card legal in Standard (basic lands excluded) whose cheapest non-foil printing costs at least €1 on Cardmarket, most popular first. That is the same price the Price clue shows. It currently holds 670 cards (437 at €2+).
 - **Popularity-weighted answers.** The daily and practice cards are drawn from that list with a bias toward the most popular cards (EDHREC rank). Autocomplete searches the same list.
 - **Clues:** colors, mana value, type, rarity, expansion, price, keywords. Expansion is compared by set and release date (green = same set, yellow = same year). Price is the cheapest non-foil Cardmarket price and is green within 10%, yellow within 50%. Power/toughness columns appear once you guess a creature and the answer is a creature too.

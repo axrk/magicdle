@@ -36,6 +36,7 @@
   h1 .word { background:linear-gradient(90deg,#fff,var(--accent2) 70%,#a78bfa); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:transparent; }
   .sub { color:var(--muted); max-width:640px; margin:6px auto 0; font-size:14px; }
   .modes { display:flex; gap:4px; width:fit-content; margin:16px auto 6px; padding:4px; background:var(--panel); border:1px solid var(--line); border-radius:999px; }
+  .modes + .modes { margin-top:8px; }
   .modes button { background:transparent; color:var(--muted); border-radius:999px; padding:8px 22px; font-weight:800; box-shadow:none; }
   .modes button:hover { color:var(--text); }
   .modes button.active { background:linear-gradient(135deg,#9d7bff,#6d3df0); color:#fff; box-shadow:0 4px 16px #8b5cf655; }
@@ -101,9 +102,12 @@
     <div class="sub">Guess the mystery Magic: The Gathering card. Standard-legal cards, one new daily card. Clues compare each card's first paper printing.</div>
   </header>
   <div class="modes">
-    <button id="m-daily" class="ghost">Daily</button>
-    <button id="m-art" class="ghost">Art</button>
-    <button id="m-practice" class="ghost">Practice</button>
+    <button id="g-clues">Clues</button>
+    <button id="g-art">Art</button>
+  </div>
+  <div class="modes" id="schedSwitch">
+    <button id="s-daily">Daily</button>
+    <button id="s-practice">Practice</button>
   </div>
   <div class="note" id="modeNote"></div>
   <div class="stats" id="stats"></div>
@@ -133,6 +137,10 @@ const COLOR_NAME = {W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'};
 const BASE_COLS = ['Colors','Mana value','Type','Rarity','Expansion','Price','Keywords'];
 
 const $ = id => document.getElementById(id);
+// Four modes: 'daily' (clues, daily), 'art' (art, daily), 'practice' (clues, random), 'artpractice' (art, random).
+const isArt = (m = mode) => m === 'art' || m === 'artpractice';
+const isPractice = (m = mode) => m === 'practice' || m === 'artpractice';
+const modeFor = (art, practice) => art ? (practice ? 'artpractice' : 'art') : (practice ? 'practice' : 'daily');
 let mode = 'daily', answer = null, guesses = [], over = false, won = false, animateLatest = false, busy = false;
 
 const store = {
@@ -204,6 +212,11 @@ function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0)
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const todayKey = () => new Date().toISOString().slice(0, 10);        // new card at 00:00 UTC
 const dayOffset = (k, n) => new Date(Date.parse(k) + n * 864e5).toISOString().slice(0, 10);
+function pickArtPracticeName(exclude) {   // random card from the same top-300 list the daily Art card uses
+  const n = Math.min(ART_POOL, pool.length);
+  for (let i = 0; i < 5; i++) { const name = pool[Math.floor(n * Math.random())]; if (name !== exclude) return name; }
+  return pool[0];
+}
 const dailyName = day => pool[weightedIndex(mulberry32(hash('mtgdle:' + day))())];
 const ART_POOL = 300;   // Art mode answers come from the 300 most popular cards, drawn uniformly
 // Days listed here get a replacement Art card (bump the number to draw another one). Saved rounds for the old card are ignored.
@@ -284,7 +297,7 @@ function rowEl(g, animate, withPT) {
   });
   return row;
 }
-const statsKey = () => mode === 'art' ? 'mtgdle-art-stats' : 'mtgdle-daily-stats';   // practice shows the daily stats
+const statsKey = () => isArt() ? 'mtgdle-art-stats' : 'mtgdle-daily-stats';   // practice modes show (but never change) their game's daily stats
 const getStats = () => store.get(statsKey(), { wins: 0, losses: 0, guesses: 0, streak: 0, best: 0, lastWin: null });
 function renderStats() {
   const s = getStats();
@@ -317,7 +330,7 @@ function renderArt() {
   $('status').textContent = over ? '' : `Blur ${pct}%${pct ? '' : ' — fully clear, keep guessing'} · ${wrong} wrong guess${wrong === 1 ? '' : 'es'}`;
 }
 function render() {
-  const artMode = mode === 'art' && answer;
+  const artMode = isArt() && answer;
   $('art').hidden = !artMode;
   $('board').parentElement.hidden = !!artMode;
   if (artMode) {
@@ -348,8 +361,8 @@ function render() {
 }
 function shareText() {
   const sq = { good: '🟩', part: '🟨', bad: '🟥' };
-  const head = `Magicdle${mode === 'art' ? ' Art' : ''} ${todayKey()} — ${won ? guesses.length : 'X'} guesses`;
-  if (mode === 'art') {
+  const head = `Magicdle${isArt() ? ' Art' : ''} ${todayKey()} — ${won ? guesses.length : 'X'} guesses`;
+  if (isArt()) {
     const wrong = guesses.filter(g => g.name !== answer.name).length;
     return `${head}\n${sq.bad.repeat(Math.min(wrong, 15))}${wrong > 15 ? '…' : ''}${won ? sq.good : ''}`;
   }
@@ -363,7 +376,7 @@ function untilNextDaily() {
 function renderEnd() {
   const el = $('end');
   if (!over) { el.innerHTML = ''; return; }
-  const daily = mode !== 'practice';
+  const daily = !isPractice();
   el.innerHTML = `<div class="end">
     <h2>${won ? `Solved in ${guesses.length}!` : 'It was…'}</h2>
     <div id="endName"></div>
@@ -380,22 +393,22 @@ function renderEnd() {
   if (daily) {
     $('share').textContent = shareText();
     $('copy').onclick = () => navigator.clipboard.writeText(shareText()).then(() => $('copy').textContent = 'Copied!');
-    $('toPractice').onclick = () => startRound('practice');
+    $('toPractice').onclick = () => startRound(modeFor(isArt(), true));
   } else {
-    $('next').onclick = () => startRound('practice');
+    $('next').onclick = () => startRound(mode);   // another random card, same practice mode
   }
   el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 /* ---------- game flow ---------- */
-const stateKey = () => mode === 'art' ? 'mtgdle-art' : 'mtgdle-daily';
+const stateKey = () => isArt() ? 'mtgdle-art' : 'mtgdle-daily';
 function saveRound(done = false) {
-  if (mode === 'practice') return;    // practice rounds are not saved
+  if (isPractice()) return;           // practice rounds are not saved
   store.set(stateKey(), { day: todayKey(), answer: answer.name, guesses: guesses.map(g => g.name), done, won });
 }
 function finish(didWin) {
   over = true; won = didWin;
-  if (mode === 'practice') return;    // only the daily and art cards count towards stats
+  if (isPractice()) return;           // only the daily cards count towards stats
   const s = getStats(), day = todayKey();
   if (didWin) {
     s.wins++; s.guesses += guesses.length;
@@ -411,26 +424,30 @@ async function startRound(m) {
   if (busy) return;
   const prev = answer && answer.name;
   mode = m; over = false; won = false; guesses = []; busy = true; animateLatest = false; answer = null;   // no stale answer on screen while loading
-  $('m-daily').classList.toggle('active', m === 'daily');
-  $('m-art').classList.toggle('active', m === 'art');
-  $('m-practice').classList.toggle('active', m === 'practice');
-  $('modeNote').textContent = m === 'daily' ? `Daily card for ${todayKey()} (UTC). Same card for everyone.`
-    : m === 'art' ? `Art card for ${todayKey()} (UTC). The picture starts fully blurred and clears with each wrong guess. Unlimited guesses.`
-    : "Practice mode: random cards, doesn't count towards stats.";
+  $('g-clues').classList.toggle('active', !isArt(m));
+  $('g-art').classList.toggle('active', isArt(m));
+  $('s-daily').classList.toggle('active', !isPractice(m));
+  $('s-practice').classList.toggle('active', isPractice(m));
+  $('modeNote').textContent = {
+    daily: `Daily card for ${todayKey()} (UTC). Same card for everyone.`,
+    art: `Daily art for ${todayKey()} (UTC). The picture starts fully blurred and clears with each wrong guess. Unlimited guesses.`,
+    practice: "Practice: random cards, doesn't count towards stats.",
+    artpractice: "Art practice: random artwork, doesn't count towards stats.",
+  }[m];
   renderStats();
   $('end').innerHTML = ''; $('status').textContent = 'Loading…'; render();
   try {
     if (!pool.length) await loadPool();
-    if (m === 'daily' || m === 'art') {
+    if (!isPractice(m)) {
       const day = todayKey();
-      answer = await firstPrint(m === 'art' ? artName(day) : dailyName(day));
+      answer = await firstPrint(isArt(m) ? artName(day) : dailyName(day));
       const saved = store.get(stateKey());
       if (saved && saved.day === day && saved.answer === answer.name) {   // ignore rounds saved for a different card (list changed)
-        for (const n of saved.guesses) guesses.push(m === 'art' ? { name: n } : await firstPrint(n));
+        for (const n of saved.guesses) guesses.push(isArt(m) ? { name: n } : await firstPrint(n));
         over = !!saved.done; won = !!saved.won;
       }
     } else {
-      answer = await firstPrint(pickRandomName(prev));
+      answer = await firstPrint(m === 'artpractice' ? pickArtPracticeName(prev) : pickRandomName(prev));
     }
   } catch {
     busy = false;
@@ -442,7 +459,7 @@ async function startRound(m) {
 
 async function guess(name) {
   if (over || busy || guesses.some(g => g.name === name)) return;
-  if (mode === 'art') {                // art mode compares names only, no lookup needed
+  if (isArt()) {                       // art modes compare names only, no lookup needed
     guesses.push({ name });
     if (name === answer.name) finish(true); else saveRound();
     render(); if (!over) $('q').focus();
@@ -458,12 +475,14 @@ async function guess(name) {
 }
 $('giveup').onclick = () => {
   if (over || busy || !answer) return;
-  if (!confirm(mode !== 'practice' ? "Give up on today's card? This resets your streak." : 'Reveal the card?')) return;
+  if (!confirm(!isPractice() ? "Give up on today's card? This resets your streak." : 'Reveal the card?')) return;
   finish(false); render();
 };
-$('m-daily').onclick = () => { if (mode !== 'daily') startRound('daily'); };
-$('m-art').onclick = () => { if (mode !== 'art') startRound('art'); };
-$('m-practice').onclick = () => { if (mode !== 'practice') startRound('practice'); };
+const go = (art, practice) => { const target = modeFor(art, practice); if (target !== mode) startRound(target); };
+$('g-clues').onclick = () => go(false, isPractice());
+$('g-art').onclick = () => go(true, isPractice());
+$('s-daily').onclick = () => go(isArt(), false);
+$('s-practice').onclick = () => go(isArt(), true);
 
 /* ---------- autocomplete ---------- */
 let items = [], sel = -1;
