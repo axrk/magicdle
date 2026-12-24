@@ -19,7 +19,7 @@
   button.active { outline:2px solid var(--accent); }
   .note { text-align:center; color:var(--muted); font-size:13px; }
   .art-frame { max-width:520px; margin:0 auto 12px; aspect-ratio:626/457; overflow:hidden; border-radius:12px; background:#0e0c13; }
-  .art-frame img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .8s ease, filter .8s ease; }
+  .art-frame img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .6s ease, filter .6s ease; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-bottom:8px; }
   .chip { background:var(--bad); padding:4px 12px; border-radius:999px; font-size:13px; font-weight:600; }
   .chip.good { background:var(--good); }
@@ -263,9 +263,11 @@ function renderStats() {
   $('stats').innerHTML = [['Wins', s.wins], ['Avg guesses', avg], ['Streak', streak], ['Best streak', s.best], ['Given up', s.losses]]
     .map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
 }
-// Art mode has 3 tries: 1) zoom + blur, 2) zoom only, 3) the full artwork. A third wrong guess reveals the card.
-const ART_STEPS = [[4, 1.5], [2.2, 0], [1, 0]];   // [zoom, blur px]
-const ART_TRIES = ART_STEPS.length;
+// Art mode: blur only. 20 levels from 100% blur down to 0%, one step per wrong guess. Guesses are unlimited:
+// once the picture is fully clear you keep guessing, and the card is only revealed when you find it (or give up).
+const ART_LEVELS = 20;
+const artBlurPct = wrong => Math.round(100 * (ART_LEVELS - 1 - Math.min(wrong, ART_LEVELS - 1)) / (ART_LEVELS - 1));
+const artBlurPx = pct => 30 * Math.pow(pct / 100, 1.6);   // steeper at the blurry end so each step is noticeable
 function renderArt() {
   const box = $('art');
   let img = box.querySelector('img');
@@ -274,18 +276,15 @@ function renderArt() {
     img = box.querySelector('img');
     img.dataset.src = answer.art;
     img.src = answer.art;
-    // fixed zoom point per card, kept away from the edges
-    img.style.transformOrigin = `${30 + hash(answer.name) % 41}% ${30 + hash(answer.name + 'y') % 41}%`;
   }
   const wrong = guesses.filter(g => g.name !== answer.name).length;
-  const [zoom, blur] = ART_STEPS[over ? ART_TRIES - 1 : Math.min(wrong, ART_TRIES - 1)];
-  img.style.transform = `scale(${zoom})`;
-  img.style.filter = blur ? `blur(${blur}px)` : 'none';
+  const pct = over ? 0 : artBlurPct(wrong);
+  img.style.filter = pct ? `blur(${artBlurPx(pct).toFixed(2)}px)` : 'none';
+  img.style.transform = pct ? 'scale(1.1)' : 'scale(1)';   // slight overscan hides the soft edges while blurred
   const chips = $('chips');
   chips.innerHTML = '';
   guesses.forEach(g => { const c = document.createElement('span'); c.className = 'chip' + (g.name === answer.name ? ' good' : ''); c.textContent = g.name; chips.appendChild(c); });
-  const hint = ['Zoomed in and blurred', 'Zoomed in, no blur', 'The full artwork'][wrong] || '';
-  $('status').textContent = over ? '' : `Try ${wrong + 1} of ${ART_TRIES}: ${hint}`;
+  $('status').textContent = over ? '' : `Blur ${pct}%${pct ? '' : ' — fully clear, keep guessing'} · ${wrong} wrong guess${wrong === 1 ? '' : 'es'}`;
 }
 function render() {
   const artMode = mode === 'art' && answer;
@@ -319,8 +318,11 @@ function render() {
 }
 function shareText() {
   const sq = { good: '🟩', part: '🟨', bad: '🟥' };
-  const head = `Magicdle${mode === 'art' ? ' Art' : ''} ${todayKey()} — ${won ? guesses.length : 'X'}${mode === 'art' ? '/' + ART_TRIES : ' guesses'}`;
-  if (mode === 'art') return `${head}\n${guesses.map(g => g.name === answer.name ? sq.good : sq.bad).join('')}`;
+  const head = `Magicdle${mode === 'art' ? ' Art' : ''} ${todayKey()} — ${won ? guesses.length : 'X'} guesses`;
+  if (mode === 'art') {
+    const wrong = guesses.filter(g => g.name !== answer.name).length;
+    return `${head}\n${sq.bad.repeat(Math.min(wrong, 15))}${wrong > 15 ? '…' : ''}${won ? sq.good : ''}`;
+  }
   const lines = guesses.map(g => compare(g, answer, false).map(c => sq[c.cls]).join(''));
   return `${head}\n${lines.join('\n')}`;
 }
@@ -383,7 +385,7 @@ async function startRound(m) {
   $('m-art').classList.toggle('active', m === 'art');
   $('m-practice').classList.toggle('active', m === 'practice');
   $('modeNote').textContent = m === 'daily' ? `Daily card for ${todayKey()} (UTC). Same card for everyone.`
-    : m === 'art' ? `Art card for ${todayKey()} (UTC). Three tries: zoom + blur, zoom, then the full art.`
+    : m === 'art' ? `Art card for ${todayKey()} (UTC). The picture starts fully blurred and clears with each wrong guess. Unlimited guesses.`
     : "Practice mode: random cards, doesn't count towards stats.";
   renderStats();
   $('end').innerHTML = ''; $('status').textContent = 'Loading…'; render();
@@ -396,7 +398,6 @@ async function startRound(m) {
       if (saved && saved.day === day && saved.answer === answer.name) {   // ignore rounds saved for a different card (list changed)
         for (const n of saved.guesses) guesses.push(m === 'art' ? { name: n } : await firstPrint(n));
         over = !!saved.done; won = !!saved.won;
-        if (m === 'art' && !over && guesses.length >= ART_TRIES) finish(false);   // saved before the 3-try limit
       }
     } else {
       answer = await firstPrint(pickRandomName(prev));
@@ -413,9 +414,7 @@ async function guess(name) {
   if (over || busy || guesses.some(g => g.name === name)) return;
   if (mode === 'art') {                // art mode compares names only, no lookup needed
     guesses.push({ name });
-    if (name === answer.name) finish(true);
-    else if (guesses.length >= ART_TRIES) finish(false);   // out of tries: reveal the card
-    else saveRound();
+    if (name === answer.name) finish(true); else saveRound();
     render(); if (!over) $('q').focus();
     return;
   }

@@ -3,7 +3,7 @@
 A Wordle-style guessing game for Magic: The Gathering cards. Guess cards by name; each guess is compared to the mystery card until you find it.
 
 - **Daily card.** One mystery card per day, the same for everyone. It changes at 00:00 UTC. Progress is saved in the browser, and you can copy an emoji result grid.
-- **Art mode.** A separate daily card from the 300 most popular cards in the list, shown only as its artwork. You get three tries: 1) zoomed in and blurred, 2) zoomed in, 3) the full artwork (no name or text box). A third wrong guess reveals the card and counts as a loss. There is no clue grid, and guesses are checked by name. It has its own saved progress, streak and stats.
+- **Art mode.** A separate daily card from the 300 most popular cards in the list, shown only as its artwork, blurred. There are 20 blur levels, from 100% down to 0%, and each wrong guess clears the picture one level. Once it is fully clear you can keep guessing without limit. The card is only revealed when you find it (or give up). There is no clue grid, and guesses are checked by name. It has its own saved progress, streak and stats.
 - **Practice mode.** Unlimited random rounds. They don't count towards stats.
 - **Standard, worth at least €1.** The card list (`pool.json`) is every paper card legal in Standard (basic lands excluded) whose cheapest non-foil printing costs at least €1 on Cardmarket, most popular first. That is the same price the Price clue shows. It currently holds 670 cards (437 at €2+).
 - **Popularity-weighted answers.** The daily and practice cards are drawn from that list with a bias toward the most popular cards (EDHREC rank). Autocomplete searches the same list.
