@@ -178,7 +178,9 @@ const todayKey = () => new Date().toISOString().slice(0, 10);        // new card
 const dayOffset = (k, n) => new Date(Date.parse(k) + n * 864e5).toISOString().slice(0, 10);
 const dailyName = day => pool[weightedIndex(mulberry32(hash('mtgdle:' + day))())];
 const ART_POOL = 300;   // Art mode answers come from the 300 most popular cards, drawn uniformly
-const artName = day => pool[Math.floor(Math.min(ART_POOL, pool.length) * mulberry32(hash('mtgdle-art:' + day))())];
+// Days listed here get a replacement Art card (bump the number to draw another one). Saved rounds for the old card are ignored.
+const ART_REROLLS = { '2026-12-24': 1 };
+const artName = day => pool[Math.floor(Math.min(ART_POOL, pool.length) * mulberry32(hash('mtgdle-art:' + day + (ART_REROLLS[day] ? ':r' + ART_REROLLS[day] : '')))())];
 
 /* ---------- comparison ---------- */
 function setCmp(a, b) {
@@ -369,7 +371,7 @@ function finish(didWin) {
   const s = getStats(), day = todayKey();
   if (didWin) {
     s.wins++; s.guesses += guesses.length;
-    s.streak = s.lastWin === dayOffset(day, -1) ? s.streak + 1 : 1;
+    if (s.lastWin !== day) s.streak = s.lastWin === dayOffset(day, -1) ? s.streak + 1 : 1;   // a replay of the same day keeps the streak as is
     s.lastWin = day; s.best = Math.max(s.best, s.streak);
   } else { s.losses++; s.streak = 0; }
   store.set(statsKey(), s);
